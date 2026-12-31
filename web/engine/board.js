@@ -82,11 +82,11 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       }),
       new PathLayer({ id: 'decades', data: data.decades, visible: state.ticks, getPath: d => d.path, getColor: [70, 62, 52], getWidth: 1.5, widthUnits: 'pixels' }),
       new IconLayer({
-        id: 'models', data: data.icons, visible: modelsVisible(), pickable: true, billboard: true, sizeUnits: 'common', sizeMinPixels: 40, sizeMaxPixels: 220,
+        id: 'models', data: data.icons, visible: modelsVisible(), pickable: true, billboard: true, sizeUnits: 'common', sizeMinPixels: 32, sizeMaxPixels: 220,
         parameters: { depthCompare: 'always' },  // 贴图底部会伸进格子顶面，不做深度遮挡，免得被切掉一截
         getPosition: d => [d.cell.x, d.cell.y, heightOf(d.cell) + 0.02],
-        getIcon: d => ({ url: d.url, id: d.kind, width: 256, height: 256, anchorY: 196 }),
-        getSize: 1.8, getColor: d => [255, 255, 255, state.sel && !lit(d.cell) ? 70 : 255],
+        getIcon: d => ({ url: d.url, id: d.kind, width: 256, height: 256, anchorY: 236 }),
+        getSize: 2.2, getColor: d => [255, 255, 255, state.sel && !lit(d.cell) ? 70 : 255],
         transitions: { getPosition: 250 }, updateTriggers: { getPosition: trig, getColor: trig },
       }),
     ];
