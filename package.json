@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/verify.mjs && node tests/layout_test.mjs",
+    "test": "node tests/verify.mjs && node tests/layout_test.mjs && node tests/ui_test.mjs",
     "test:data": "node tests/verify.mjs && node tests/layout_test.mjs"
   }
 }

@@ -1,0 +1,137 @@
+// 截图检查：开真的浏览器（软件 WebGL），截桌面和手机两张图，点一个 1848 年的事件格，
+// 确认侧栏出现、同组格子抬高；再打开 _test 假包确认页面正常。截图放 out/shots/（不进 git），跑完要亲眼看。
+//   node tests/ui_test.mjs
+import { createRequire } from 'node:module';
+import { execSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+let playwright;
+try { playwright = createRequire(import.meta.url)('playwright'); }
+catch { playwright = createRequire(execSync('npm root -g').toString().trim() + '/')('playwright'); }
+const { chromium, devices } = playwright;
+
+const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
+const server = createServer((q, s) => {
+  const path = decodeURIComponent(new URL(q.url, 'http://x').pathname);
+  if (path.includes('..')) return s.writeHead(400).end();
+  try { s.writeHead(200, { 'content-type': TYPE[extname(path)] || 'text/html' }).end(readFileSync(root + 'web' + (path === '/' ? '/index.html' : path))); }
+  catch { s.writeHead(404).end(); }
+});
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const url = `http://127.0.0.1:${server.address().port}/`;
+const shots = root + 'out/shots/';
+mkdirSync(shots, { recursive: true });
+
+const errors = [];
+const ok = (good, what) => { if (!good) errors.push(what); };
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+
+async function open(name, ctxOpts, query = '') {
+  const ctx = await browser.newContext(ctxOpts);
+  const page = await ctx.newPage();
+  const logs = [];
+  page.on('console', m => { if (m.type() === 'error' && !/GPU stall/i.test(m.text())) logs.push(m.text()); });
+  page.on('pageerror', e => logs.push(String(e)));
+  // 网络字体拿不到时不算错（离线也要能跑）
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  await page.goto(url + query);
+  await page.waitForFunction(() => document.body.classList.contains('ready') || !document.getElementById('msg').hidden, null, { timeout: 30000 });
+  await page.waitForTimeout(1500);
+  return { page, ctx, logs, name };
+}
+const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|ERR_FAILED|net::/.test(t));
+
+// ---------- 桌面 ----------
+{
+  const { page, ctx, logs } = await open('desktop', { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  ok(await page.locator('#msg').isHidden(), '桌面：页面显示了载入失败');
+  await page.screenshot({ path: shots + 'desktop.png' });
+  // 年份标签都在画面内
+  const yrs = await page.$$eval('.lab.yr', els => els.map(e => e.getBoundingClientRect()).map(r => [r.left, r.top, r.right, r.bottom]));
+  ok(yrs.length > 0 && yrs.every(r => r[0] >= 0 && r[2] <= 1280 && r[1] >= 0), '桌面：首屏没把所有年份标签装进画面');
+  // 区域名
+  ok((await page.$$('.lab.rg')).length === (await page.evaluate(() => __app.pack.regions.length)), '桌面：区域名个数不对');
+
+  // 点 1848 年 "巴黎二月革命"（c19 里的 e049）：先找到格子的屏幕位置
+  const target = await page.evaluate(() => {
+    const L = __app.layout, e = __app.events.find(x => x.year === 1848 && x.group);
+    const cell = L.byEvent.get(e.id), [x, y] = __board.project([cell.x, cell.y, __board.heightOf(cell)]);
+    return { id: e.id, group: e.group, x, y };
+  });
+  await page.mouse.click(target.x, target.y);
+  await page.waitForTimeout(600);
+  ok(await page.locator('#side').isVisible(), '桌面：点 1848 年的事件格后侧栏没出现');
+  const lifted = await page.evaluate(g => {
+    const L = __app.layout, mates = L.cells.filter(c => c.event && c.event.group === g);
+    const others = L.cells.filter(c => c.event && c.event.group !== g);
+    return { n: mates.length, up: mates.every(c => __board.heightOf(c) > 1.2), rest: others.every(c => __board.heightOf(c) < 1.2), items: document.querySelectorAll('#side ol.group li').length };
+  }, target.group);
+  ok(lifted.up && lifted.rest, '桌面：同组格子没有全部抬高，或别的格子也被抬高了');
+  ok(lifted.items === lifted.n, `桌面：侧栏列了 ${lifted.items} 件，同组有 ${lifted.n} 件`);
+  console.log(`点了 ${target.id}：同组 ${lifted.n} 格抬起`);
+  await page.screenshot({ path: shots + 'desktop-selected.png' });
+  // 点侧栏列表里的另一件事：侧栏换成那件事，相机转过去
+  await page.click('#side ol.group li:nth-child(3) button');
+  await page.waitForTimeout(900);
+  const cur = await page.evaluate(() => document.querySelector('#side h2').textContent);
+  const third = await page.evaluate(() => document.querySelector('#side ol.group li:nth-child(3) button').getAttribute('aria-current'));
+  ok(third === 'true', `桌面：点列表第 3 项后侧栏没有换成那件事（现在是 ${cur}）`);
+  ok(await page.evaluate(() => __board.modelsVisible()), '桌面：点列表项后相机没有放大到能看见模型');
+  // Esc 取消
+  await page.keyboard.press('Escape');
+  ok(await page.locator('#side').isHidden(), '桌面：按 Esc 没有取消选择');
+  // 放大到能看见模型
+  await page.mouse.move(target.x, target.y);
+  for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, -300); await page.waitForTimeout(150); }
+  await page.waitForTimeout(800);
+  ok(await page.evaluate(() => __board.modelsVisible()), '桌面：放大后模型没出现');
+  await page.screenshot({ path: shots + 'desktop-zoomed.png' });
+  // 测试数据
+  await page.click('#t-test');
+  await page.waitForTimeout(800);
+  ok(await page.evaluate(() => __app.events.length) === 1076, '桌面：打开测试数据后不是 1076 件');
+  await page.click('#reset');
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: shots + 'desktop-test.png' });
+  const errs = filterFontErrors(logs);
+  ok(!errs.length, '桌面：控制台有错误：' + errs.join(' | '));
+  await ctx.close();
+}
+
+// ---------- 手机 ----------
+{
+  const { page, ctx, logs } = await open('mobile', { ...devices['iPhone 13'], viewport: { width: 390, height: 844 } });
+  ok(await page.locator('#msg').isHidden(), '手机：页面显示了载入失败');
+  await page.screenshot({ path: shots + 'mobile.png' });
+  const t = await page.evaluate(() => { const L = __app.layout, e = __app.events.find(x => x.year === 1848 && x.group), c = L.byEvent.get(e.id); return __board.project([c.x, c.y, __board.heightOf(c)]); });
+  await page.touchscreen.tap(t[0], t[1]);
+  await page.waitForTimeout(600);
+  ok(await page.locator('#side').isVisible(), '手机：点选后底部抽屉没出现');
+  const box = await page.locator('#side').boundingBox();
+  ok(box && box.y > 844 * 0.4 && box.width >= 380, '手机：侧栏没有变成底部抽屉');
+  await page.screenshot({ path: shots + 'mobile-selected.png' });
+  const errs = filterFontErrors(logs);
+  ok(!errs.length, '手机：控制台有错误：' + errs.join(' | '));
+  await ctx.close();
+}
+
+// ---------- _test 假包 ----------
+{
+  const { page, ctx, logs } = await open('test-pack', { viewport: { width: 1280, height: 800 } }, '?pack=_test');
+  ok(await page.locator('#msg').isHidden(), '_test 包：页面显示了载入失败');
+  ok(await page.evaluate(() => __app.events.length) === 3, '_test 包：事件不是 3 条');
+  ok((await page.$$('.lab.rg')).length === 2, '_test 包：区域名不是 2 个');
+  await page.screenshot({ path: shots + 'test-pack.png' });
+  const errs = filterFontErrors(logs);
+  ok(!errs.length, '_test 包：控制台有错误：' + errs.join(' | '));
+  await ctx.close();
+}
+
+await browser.close();
+server.close();
+if (errors.length) { console.error(errors.join('\n')); console.error(`截图检查：${errors.length} 处不通过`); process.exit(1); }
+console.log(`截图检查：通过。截图在 ${shots}，要亲眼看。`);
