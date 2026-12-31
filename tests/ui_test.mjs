@@ -128,6 +128,12 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
     ok(await page.locator('#side ol.chain li').count() === want - 1, '桌面：问题的侧栏没有列出整条链');
     await page.keyboard.press('Escape');
   }
+  // 直接在图上左右拖动就转圈
+  const o0 = await page.evaluate(() => __board.view.rotationOrbit);
+  await page.mouse.move(640, 600); await page.mouse.down(); await page.mouse.move(840, 600, { steps: 8 }); await page.mouse.up();
+  await page.waitForTimeout(800);
+  ok(Math.abs(await page.evaluate(() => __board.view.rotationOrbit) - o0) > 10, '桌面：左键左右拖动没有转动圆盘');
+  await page.click('#reset'); await page.waitForTimeout(800);
   // 旋转按钮：转 45°，复位转回来
   await page.click('#rot-r'); await page.waitForTimeout(800);
   ok(Math.abs(await page.evaluate(() => __board.view.rotationOrbit) - 45) < 1, '桌面：点 ↻ 后没有转 45°');
