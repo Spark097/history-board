@@ -58,7 +58,9 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     if (s.kind) return e.kind === s.kind;         // 图例里点了一类棋子
     return s.group ? e.group === s.group : e.id === s.eventId;
   };
-  const heightOf = cell => (cell.road ? H_ROAD : lit(cell) ? H_LIFT : H_EVENT);
+  // level：同一格往上叠的第几层（一国一行时同一年同一国的几件）
+  const H_LEVEL = 2.2;
+  const heightOf = cell => (cell.road ? H_ROAD : (lit(cell) ? H_LIFT : H_EVENT) + (cell.level || 0) * H_LEVEL);
   // 事件格本身只是淡淡的区域色，颜色主要由棋子底座来说
   const pale = c => c.map(v => Math.round(v + (255 - v) * 0.55));
   const colorOf = cell => {
@@ -195,11 +197,12 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       const first = !state.L, turned = state.L && state.L.portrait !== L.portrait;
       state.L = L;
       data = {
-        cells: L.cells.map(d => Object.assign(d, { poly: hexPolygon(d.x, d.y, undefined, d.rot) })),
+        cells: L.cells.map(d => Object.assign(d, { poly: hexPolygon(d.x, d.y, d.scale, d.rot) })),
         icons: iconsOf(L),
         borders: borderPaths(L), decades: decadeLines(L), periods: L.periods, lanes: L.lanes || [],
       };
       if (state.sel && state.sel.eventId && !L.byEvent.has(state.sel.eventId)) state.sel = null;
+      home.rotationX = L.tilt ?? 48;
       refit();
       if (first || turned || !state.moved) this.reset(false);
       deckgl.setProps({ layers: layers() });

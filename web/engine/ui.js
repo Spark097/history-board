@@ -34,7 +34,7 @@ async function main() {
   const portrait = () => innerWidth < innerHeight;
   function build() {
     current = $('t-test').checked ? events.concat(tests) : events;
-    L = layout(pack, current, { portrait: portrait() });
+    L = layout(pack, current, { portrait: portrait(), mode: new URLSearchParams(location.search).get('layout') || 'lanes' });
     board.setLayout(L);
     buildLabels();
     $('stat').textContent = `${current.length} 件 · 最高一摞 ${L.maxStack} 件`;
