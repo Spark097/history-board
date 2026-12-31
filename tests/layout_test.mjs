@@ -32,7 +32,9 @@ function check(name, pack, events, portrait) {
 
   // 3. 一摞里上下相邻两格中心距 = √3；4. 排序：区域 → 事件组 → 月份
   for (const col of L.stacks) {
-    for (let k = 1; k < col.length; k++) ok(near(Math.hypot(col[k].x - col[k - 1].x, col[k].y - col[k - 1].y), S3 * R), `${tag}：${col[0].year} 年第 ${k} 格和上一格不贴边`);
+    // 同一圈车道里相邻两行贴边；车道之间至少隔一格
+    for (let k = 2; k < col.length; k++) if (col[k].region === col[k - 1].region) ok(near(Math.hypot(col[k].x - col[k - 1].x, col[k].y - col[k - 1].y), S3 * R), `${tag}：${col[0].year} 年第 ${k} 格和上一格不贴边`);
+    for (let k = 1; k < col.length; k++) { const l = L.lanes.find(l => l.region === col[k].region); ok(col[k].r >= l.row0 - 1e-9 && col[k].r < l.row0 + l.rows - 1e-9, `${tag}：${col[0].year} 年 ${col[k].event.id} 不在 ${l.region} 那圈车道里`); }
     for (let k = 2; k < col.length; k++) {
       const a = col[k - 1].event, b = col[k].event;
       const ka = [ri.get(a.region), gi.get(a.group) ?? Infinity, a.month ?? 13], kb = [ri.get(b.region), gi.get(b.group) ?? Infinity, b.month ?? 13];
@@ -66,7 +68,7 @@ function check(name, pack, events, portrait) {
     ok(near(p.x, d.x) && near(p.y, d.y), `${tag}：cellAt(${d.year}, ${d.r}) 不对`);
   }
   ok(L.cellAt(L.y0 - 1) === null, `${tag}：范围外的 cellAt 应返回 null`);
-  const extra = L.cellAt(L.y0, L.stacks[0].length);
+  const extra = L.cellAt(L.y0, Math.ceil(L.maxRow) + 1);
   ok(extra && L.cells.every(d => Math.hypot(d.x - extra.x, d.y - extra.y) > 1e-6), `${tag}：摞外的下一个位置不该和已有格子重合`);
   // 7. 区域名的空位不能压在格子上
   for (const k of L.clusters) for (const s of k.spots) ok(L.cells.every(d => Math.hypot(d.x - s.x, d.y - s.y) > S3 * R * 0.99), `${tag}：${k.year} 年 ${k.region} 的区域名位置压在格子上`);

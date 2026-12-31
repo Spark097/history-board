@@ -69,7 +69,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
   // 区域交界：同一摞里相邻两格区域不同，就在里面那格朝外的边上画一道
   function borderPaths(L) {
     const out = [];
-    for (const col of L.stacks) for (let k = 1; k + 1 < col.length; k++) if (col[k].region !== col[k + 1].region) {
+    for (const col of L.stacks) for (let k = 1; k + 1 < col.length; k++) if (col[k].region !== col[k + 1].region && Math.abs(col[k + 1].r - col[k].r - 1) < 1e-6) {
       const d = col[k], v = hexPolygon(d.x, d.y, 1, d.rot);
       out.push({ cell: d, path: [v[1], v[2]] });
     }
@@ -81,7 +81,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       .map(d => ({ path: [[d.x - d.nx * 0.9, d.y - d.ny * 0.9, 0.02], [d.x - d.nx * 1.7, d.y - d.ny * 1.7, 0.02]] }));
   }
 
-  let data = { cells: [], icons: [], borders: [], decades: [], periods: [] };
+  let data = { cells: [], icons: [], borders: [], decades: [], periods: [], lanes: [] };
   // 棋子：远处的先画，近处的压在上面（不做深度遮挡，只靠先后）
   const iconsOf = L => L.cells.filter(d => d.event && art.has(d.event.kind)).sort((a, b) => b.y - a.y)
     .map(d => ({ cell: d, key: d.event.kind + '|' + d.region, url: pieceUrl(d.event.kind, d.region) }));
@@ -112,6 +112,9 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
   function layers() {
     const trig = [state.sel];
     return [
+      // 车道底色：一个区域一圈，淡淡的区域色；图例点了区域时只留那一圈
+      new PolygonLayer({ id: 'lanes', data: state.sel && state.sel.region ? data.lanes.filter(l => l.region === state.sel.region) : data.lanes,
+        getPolygon: d => d.polygon, getFillColor: d => [...pale(colors.get(d.region)), 150], stroked: false, updateTriggers: { getFillColor: trig } }),
       new PolygonLayer({
         id: 'hex', data: shown(data.cells, d => d), getPolygon: d => d.poly, extruded: true, wireframe: true,
         getElevation: heightOf, getFillColor: colorOf, getLineColor: lineColor(), lineWidthMinPixels: 1, pickable: true,
@@ -194,7 +197,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       data = {
         cells: L.cells.map(d => Object.assign(d, { poly: hexPolygon(d.x, d.y, undefined, d.rot) })),
         icons: iconsOf(L),
-        borders: borderPaths(L), decades: decadeLines(L), periods: L.periods,
+        borders: borderPaths(L), decades: decadeLines(L), periods: L.periods, lanes: L.lanes || [],
       };
       if (state.sel && state.sel.eventId && !L.byEvent.has(state.sel.eventId)) state.sel = null;
       refit();

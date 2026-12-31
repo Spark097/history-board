@@ -3,7 +3,9 @@
 //
 // 椭圆跑道环：时间是一条首尾相接的跑道（两条直道 + 两个半圆），顺时针走，一年一格路面。
 //   起点在左边中间（竖屏时转 90°，起点在顶上中间），终点回到起点旁边，中间空 GAP 格作为接口。
-// 只画有东西的格子：路面是年份刻度；事件从那一年的路面往环外叠，没有就是没有。
+// 只画有东西的格子：路面是年份刻度；事件从那一年的路面往环外放，没有就是没有。
+// 一个区域一圈车道：有事件的区域按 pack.regions 的顺序从里往外各占几行（这个区域同一年最多几件就几行），
+//   整圈都在，没事件的年份那一段空着。同一年的事落在同一个角度上，顺着一圈看就是这个区域的历史。
 // 格子是六边形蜂窝"掰弯"：沿跑道第 c 列在路程 1.5·(c+1) 处，第 r 格离跑道中线 √3·r + (c%2)·√3/2，
 //   每格转到跑道的切线方向。直道上就是标准的平顶六边形网格（odd-q）。
 // 同一年里先按区域（pack.regions 的顺序）排，同区域挨在一起；区域内按事件组、月份。
@@ -13,6 +15,7 @@ export const S3 = Math.sqrt(3);
 export const HEX_SCALE = 0.97; // 画的时候缩一点，留出描边的细缝
 export const GAP = 2;          // 首尾接口空出的列数
 export const STEP = 1.5;       // 相邻两列（两年）沿跑道的距离
+const LANE_GAP = 0.25;          // 相邻两圈车道之间空出的行数
 const PERIOD_D = 5.4, LANE_W = 5.0, BAND = 2.2, END_GAP = 0.12;  // 时期带：离路面中线多远、每道宽、带子半宽、首尾留缝
 
 export const decadeOf = year => Math.floor(year / 10) * 10;
@@ -69,6 +72,18 @@ export function layout(pack, events, { portrait = false } = {}) {
   const sort = sorter(pack);
   for (const list of by.values()) list.sort(sort);
 
+  // 车道：只给有事件的区域；每圈的行数 = 这个区域同一年最多几件
+  const cap = new Map();
+  for (const list of by.values()) {
+    const n = new Map();
+    for (const e of list) n.set(e.region, (n.get(e.region) || 0) + 1);
+    for (const [r, k] of n) cap.set(r, Math.max(cap.get(r) || 0, k));
+  }
+  const lanes = [];
+  let next = 1;
+  for (const r of pack.regions) if (cap.has(r.id)) { lanes.push({ region: r.id, row0: next, rows: cap.get(r.id) }); next += cap.get(r.id) + LANE_GAP; }
+  const laneOf = new Map(lanes.map(l => [l.region, l]));
+
   // 竖屏：整个环转 -90°，起点从左边中间转到顶上中间，仍是顺时针
   const turn = portrait ? ([x, y]) => [y, -x] : p => p;
 
@@ -87,30 +102,42 @@ export function layout(pack, events, { portrait = false } = {}) {
     const road = { ...slot(c, 0), year, road: true, event: null, region: null };
     cells.push(road);
     const col = [road];
-    ev.forEach((e, k) => {
-      const cell = { ...slot(c, k + 1), year, road: false, event: e, region: e.region };
+    const used = new Map();
+    ev.forEach(e => {
+      const l = laneOf.get(e.region), k = used.get(e.region) || 0;
+      used.set(e.region, k + 1);
+      const cell = { ...slot(c, l.row0 + k), year, road: false, event: e, region: e.region };
       cells.push(cell); col.push(cell); byEvent.set(e.id, cell);
     });
     stacks.push(col);
     maxStack = Math.max(maxStack, ev.length);
   }
 
-  // 区域簇：同一年、同一区域、连着的几格。区域名放在旁边：优先放在相邻年份同一高度的空位上，
-  // 没有空位就放在这一摞的外端（只有最外面那一簇能放）
+  // 车道的底色带：整圈都画（从第一年前半格到最后一年后半格），区域名写在带上几处空的地方
+  const along = (cf, off) => { const p = T.at(STEP * (cf + 1)); return turn([p.x - p.nx * off, p.y - p.ny * off]); };
+  const strip = (a, b, d0, d1) => {
+    const n = Math.max(2, Math.ceil((b - a) * 3)), o = [], i = [];
+    for (let k = 0; k <= n; k++) { const cf = a + (b - a) * k / n; o.push(along(cf, -d0)); i.push(along(cf, -d1)); }
+    return o.concat(i.reverse());
+  };
   const clusters = [];
-  for (const col of stacks) {
-    for (let k = 1; k < col.length;) {
-      let j = k;
-      while (j + 1 < col.length && col[j + 1].region === col[k].region) j++;
-      const c = col[k].c, mid = (k + j) / 2;
-      const free = (cc, r) => cc >= 0 && cc < ncol && stacks[cc].length <= r;
-      const spots = [];
-      const rr = Math.round(mid);  // 只取整格高度，半格会擦到相邻的格子
-      for (const cc of [c - 1, c + 1]) if (free(cc, rr)) spots.push(slot(cc, rr));
-      if (j === col.length - 1) spots.push(slot(c, j + 1));
-      clusters.push({ year: col[k].year, region: col[k].region, cells: col.slice(k, j + 1), anchor: slot(c, mid), spots });
-      k = j + 1;
+  for (const l of lanes) {
+    const last = l.row0 + l.rows - 1, mid = l.row0 + Math.floor((l.rows - 1) / 2);
+    l.polygon = strip(-0.5, ncol - 0.5, S3 * R * l.row0 - S3 / 2, S3 * R * last + S3);
+    l.cells = cells.filter(d => d.region === l.region);
+    const taken = new Set(l.cells.map(d => d.c));
+    // 名字的位置：首尾接口的正中，再加环上四分之一、一半、四分之三处附近这一圈空着的年份
+    const spots = [];
+    const seam = T.at(STEP * (ncol + (GAP + 1) / 2)), off = S3 * R * mid + S3 / 4;
+    { const [x, y] = turn([seam.x + seam.nx * off, seam.y + seam.ny * off]); spots.push({ x, y }); }
+    for (const f of [0.25, 0.5, 0.75]) {
+      const c0 = Math.round(ncol * f);
+      for (let d = 0; d < ncol / 8; d++) {
+        const c = [c0 + d, c0 - d].find(cc => cc > 0 && cc < ncol - 1 && !taken.has(cc) && !taken.has(cc - 1) && !taken.has(cc + 1));
+        if (c != null) { spots.push(slot(c, mid)); break; }
+      }
     }
+    for (const s of spots) clusters.push({ year: null, region: l.region, cells: l.cells, spots: [s] });
   }
 
   // 只有路面那一格的"摞"也算，年份标签放在路面朝环内一侧
@@ -118,7 +145,6 @@ export function layout(pack, events, { portrait = false } = {}) {
 
   // 时期：沿跑道内侧的一条带子，从 from 年那一格的中心到 to 年那一格的中心（超出本包范围的截掉）。
   // lane 是第几道（0 最靠近路面），同一道里的时期首尾相接、互不重叠。
-  const along = (cf, off) => { const p = T.at(STEP * (cf + 1)); return turn([p.x - p.nx * off, p.y - p.ny * off]); };
   const periods = [];
   for (const p of pack.periods || []) {
     const a = Math.max(p.from, y0) - y0 + END_GAP, b = Math.min(p.to, y1) - y0 - END_GAP;
@@ -141,14 +167,14 @@ export function layout(pack, events, { portrait = false } = {}) {
   // 同一道里按先后编号（相邻两段深浅交替用）
   for (const lane of new Set(periods.map(p => p.lane))) periods.filter(p => p.lane === lane).sort((p, q) => p.from - q.from).forEach((p, k) => { p.k = k; });
 
-  const xs = cells.map(d => d.x), ys = cells.map(d => d.y);
+  const xs = cells.map(d => d.x).concat(lanes.flatMap(l => l.polygon.map(p => p[0]))), ys = cells.map(d => d.y).concat(lanes.flatMap(l => l.polygon.map(p => p[1])));
   const bounds = { minX: Math.min(...xs) - R, maxX: Math.max(...xs) + R, minY: Math.min(...ys) - R, maxY: Math.max(...ys) + R };
   const center = turn([0, 0]);
 
   // 任意年份第 k 格（k 从 1 起，0 是路面）的坐标
   const cellAt = (year, k = 1) => (year < y0 || year > y1 || k < 0 ? null : slot(year - y0, k));
 
-  return { cells, byEvent, stacks, clusters, periods, maxStack, ncol, y0, y1, portrait, bounds, center, cellAt, slot, yearMark, track: T };
+  return { cells, byEvent, stacks, clusters, lanes, maxRow: next - LANE_GAP - 1, periods, maxStack, ncol, y0, y1, portrait, bounds, center, cellAt, slot, yearMark, track: T };
 }
 
 // 测试数据：可复现的随机事件，用来测容量。种子 7，Park–Miller 随机数；
