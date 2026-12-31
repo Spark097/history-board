@@ -1,0 +1,204 @@
+{
+ "id": "c19",
+ "name": "漫长的 19 世纪",
+ "range": [
+  1789,
+  1914
+ ],
+ "regions": [
+  {
+   "id": "am",
+   "name": "美洲",
+   "hue": 205,
+   "sat": 0.5,
+   "light": 0.62
+  },
+  {
+   "id": "uk",
+   "name": "英国",
+   "hue": 0,
+   "sat": 0.3,
+   "light": 0.66
+  },
+  {
+   "id": "no",
+   "name": "北欧",
+   "hue": 185,
+   "sat": 0.5,
+   "light": 0.62
+  },
+  {
+   "id": "low",
+   "name": "低地",
+   "hue": 30,
+   "sat": 0.5,
+   "light": 0.62
+  },
+  {
+   "id": "fr",
+   "name": "法国",
+   "hue": 225,
+   "sat": 0.5,
+   "light": 0.62
+  },
+  {
+   "id": "de",
+   "name": "德意志诸邦",
+   "hue": 48,
+   "sat": 0.55,
+   "light": 0.62
+  },
+  {
+   "id": "ch",
+   "name": "瑞士",
+   "hue": 165,
+   "sat": 0.5,
+   "light": 0.62
+  },
+  {
+   "id": "at",
+   "name": "奥地利",
+   "hue": 78,
+   "sat": 0.45,
+   "light": 0.58
+  },
+  {
+   "id": "it",
+   "name": "意大利诸邦",
+   "hue": 145,
+   "sat": 0.45,
+   "light": 0.6
+  },
+  {
+   "id": "ib",
+   "name": "伊比利亚",
+   "hue": 275,
+   "sat": 0.45,
+   "light": 0.62
+  },
+  {
+   "id": "pl",
+   "name": "俄国与波兰",
+   "hue": 330,
+   "sat": 0.45,
+   "light": 0.6
+  },
+  {
+   "id": "bk",
+   "name": "巴尔干与奥斯曼",
+   "hue": 22,
+   "sat": 0.45,
+   "light": 0.5
+  },
+  {
+   "id": "ot",
+   "name": "其他世界",
+   "hue": 255,
+   "sat": 0.4,
+   "light": 0.68
+  }
+ ],
+ "kinds": [
+  {
+   "id": "rev",
+   "name": "革命与起义",
+   "art": "art/rev.svg"
+  },
+  {
+   "id": "law",
+   "name": "制度、宪法、议会",
+   "art": "art/law.svg"
+  },
+  {
+   "id": "soc",
+   "name": "工业与社会",
+   "art": "art/soc.svg"
+  },
+  {
+   "id": "idea",
+   "name": "思想与著作",
+   "art": "art/idea.svg"
+  },
+  {
+   "id": "war",
+   "name": "战争",
+   "art": "art/war.svg"
+  },
+  {
+   "id": "dip",
+   "name": "会议与条约",
+   "art": "art/dip.svg"
+  },
+  {
+   "id": "sci",
+   "name": "科学与技术",
+   "art": "art/stele.svg"
+  },
+  {
+   "id": "rel",
+   "name": "宗教与教会",
+   "art": "art/stele.svg"
+  }
+ ],
+ "groups": [
+  {
+   "id": "g_nap",
+   "name": "拿破仑时代"
+  },
+  {
+   "id": "g_rep",
+   "name": "维也纳体系的压制"
+  },
+  {
+   "id": "g_w20",
+   "name": "1820 年代革命潮"
+  },
+  {
+   "id": "g_east",
+   "name": "希腊与东方问题"
+  },
+  {
+   "id": "g_w30",
+   "name": "1830 年革命潮"
+  },
+  {
+   "id": "g_w48",
+   "name": "1848 年革命"
+  },
+  {
+   "id": "g_nat",
+   "name": "民族统一"
+  },
+  {
+   "id": "g_ind",
+   "name": "工业化与社会问题"
+  },
+  {
+   "id": "g_ref",
+   "name": "改革与宪政"
+  },
+  {
+   "id": "g_idea",
+   "name": "思想与信仰"
+  },
+  {
+   "id": "g_war",
+   "name": "走向大战"
+  }
+ ],
+ "testWeights": {
+  "uk": 12,
+  "fr": 12,
+  "de": 12,
+  "at": 8,
+  "it": 8,
+  "pl": 7,
+  "bk": 6,
+  "ib": 5,
+  "low": 4,
+  "no": 3,
+  "ch": 2,
+  "am": 5,
+  "ot": 4
+ }
+}

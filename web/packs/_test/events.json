@@ -1,0 +1,54 @@
+{
+ "events": [
+  {
+   "id": "t1",
+   "year": 1915,
+   "month": 4,
+   "region": "x",
+   "kind": "k1",
+   "title": "假事件一",
+   "text": "测试用。",
+   "place": "甲地",
+   "group": "g1",
+   "sources": [],
+   "verified": false,
+   "problems": [],
+   "thinkers": []
+  },
+  {
+   "id": "t2",
+   "year": 1917,
+   "month": null,
+   "region": "y",
+   "kind": "k2",
+   "title": "假事件二",
+   "text": "测试用。",
+   "place": "乙地",
+   "group": "g1",
+   "sources": [],
+   "verified": false,
+   "problems": [],
+   "thinkers": []
+  },
+  {
+   "id": "t3",
+   "year": 1917,
+   "month": 11,
+   "region": "y",
+   "kind": "k1",
+   "title": "假事件三",
+   "text": "测试用。",
+   "place": "乙地",
+   "group": null,
+   "sources": [
+    {
+     "name": "测试出处",
+     "url": ""
+    }
+   ],
+   "verified": true,
+   "problems": [],
+   "thinkers": []
+  }
+ ]
+}

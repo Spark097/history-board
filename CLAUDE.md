@@ -1,0 +1,37 @@
+# 历史沙盘（history-board）
+
+时间 × 区域的六边形立体沙盘。一列 = 一年，从上到下是各区域，每件事占一格。规格见 `SPEC.md`（以它为准；第 14 节是开工前讨论定下的修改）。
+
+## 引擎与内容包
+
+- `web/engine/`：通用代码，不认识任何世纪。不许出现年份常量、区域名、类别名（`tests/layout_test.mjs` 会查）。
+  - `layout.js`：纯函数，事件 → 格子坐标，Node 里可测；`cellAt(区域, 年份)` 给以后的思想家、问题零件用。
+  - `board.js`：deck.gl 图层、相机、光照。`ui.js`：开关、侧栏、提示框、HTML 标签层。
+- `web/packs/<id>/`：每个世纪一个包。`pack.json`（范围、区域、类别、事件组、配色）、`events.json`、`art/*.svg`。
+  - `packs/index.json` 列出切换器里的包；`_test` 是验收用的假包，不列进去，只能 `?pack=_test` 打开。
+- `web/vendor/`：第三方库原样放进仓库（deck.gl 9.4.2），没有构建步骤。
+
+## 数据
+
+- `events.json` 人工编辑。区域按**事件发生地**算，不按主导方。
+- 没核对出处的事件 `verified: false`；`verified: true` 必须有出处。
+- 事件组 id 一律 `g_` 开头，免得和类别 id 混。
+- `problems`、`thinkers` 本期留空数组，给后几期用。
+- `art/*.svg` 由 `pipeline/draw_models.py` 生成，要改就改脚本再跑：`python3 -I pipeline/draw_models.py web/packs/c19/art`
+
+## 零件
+
+地图上的任何符号，动手前先读 `PARTS.md`。颜色只表示区域；事件类别只靠模型形状。红色 #c0392b 只给街垒上的旗子。
+
+## 检查
+
+```bash
+npm test          # 数据 + 布局 + 截图，全部跑完
+npm run test:data # 只跑数据和布局（不开浏览器）
+```
+
+改完界面要亲眼看 `out/shots/` 里的截图，电脑和手机都看。
+
+## 部署
+
+GitHub Pages，`web/` 为站点根目录，由 `.github/workflows/pages.yml` 在推到 `main` 时发布。

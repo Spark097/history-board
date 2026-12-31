@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>19 世纪底图：一年一列的六边形</title>
+<meta name="claude:search" content="漫长的 19 世纪的六边形底图生成器：横向一年一列，顶上有年份刻度；竖向是从美洲到其他世界的各个区域，每件事占一个六边形，同一区域同一年的事件往下叠，区域带子随年代变厚变薄。可以调格子大小、切换测试数据，点一个格子看是什么事件。类似六边形选举拼图、蜂窝时间线。">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf6,#111);--ink:light-dark(#1c1b18,#eee);--mute:light-dark(#6d675c,#9b968c);--line:light-dark(#e2ddd2,#2c2c2c);--red:#d0021b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans SC",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+input,button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.scroll{overflow:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{border-top:8px solid var(--ink);padding-block:16px 4px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.05;margin:0;font-weight:900}
+.src{font-size:13px;color:var(--mute);margin:6px 0 0;max-width:66em}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;margin:12px 0 4px;font-size:14px}
+.ctl label{display:flex;align-items:center;gap:8px}
+.ctl input[type=range]{width:160px;height:44px;accent-color:var(--red)}
+.ctl input[type=checkbox]{width:18px;height:18px;accent-color:var(--red)}
+.stat{font-size:14px;margin:0}
+.zb{display:flex;gap:6px}.zb button{min-width:44px;height:40px;border:2px solid var(--ink);background:none;border-radius:8px;cursor:pointer}
+.stat b{color:var(--red)}
+</style>
+<header class="wrap">
+  <h1>19 世纪底图：一年一列</h1>
+  <p class="src">横向一年一列，顶上短线是每一年，长线是每十年。竖向是区域，从美洲到其他世界，大致自西向东、自北向南排。六边形挨着铺满，深色格是事件，浅色格是空地；同一区域同一年的事往下叠，相关的事排在一起；区域的厚度按每个十年里最忙的那一年来定，所以会随年代变厚变薄。</p>
+  <div class="ctl">
+    <label>格子大小 <input type="range" id="sz" min="5" max="18" value="10"></label>
+    <label>倾斜 <input type="range" id="tilt" min="0" max="60" value="40"></label>
+    <span class="zb"><button id="zin" aria-label="放大">＋</button><button id="zout" aria-label="缩小">－</button><button id="zre">复位</button></span>
+    <label><input type="checkbox" id="tk" checked>刻度线</label>
+    <label><input type="checkbox" id="bd" checked>区域边框</label>
+    <label><input type="checkbox" id="test">加入 1000 件测试数据（随机生成，只用来看底图装不装得下）</label>
+  </div>
+  <p class="stat" id="stat"></p>
+</header>
+<style>
+.box{border-top:2px solid var(--ink);border-bottom:1px solid var(--line);height:72vh;overflow:hidden;position:relative;touch-action:none;cursor:grab;perspective:1400px;background:light-dark(#f3efe4,#161616)}
+.box.drag{cursor:grabbing}
+#stage{width:100%;height:100%;transform-origin:50% 40%}
+#hx{width:100%;height:100%}
+.hint{font-size:13px;color:var(--mute);margin:4px 0 0}
+#hx{display:block}
+#hx .rl{font-size:12px;font-weight:700;fill:var(--ink);text-anchor:end}
+#hx .yl{font-size:12px;fill:var(--ink);font-weight:700;text-anchor:middle}
+#hx .tk{stroke:var(--mute)}
+#hx .bl{font-size:10px;font-weight:700;pointer-events:none}
+#hx path.c{cursor:pointer}
+#hx path.g{stroke:light-dark(#fff,#111);stroke-width:.6}
+#hx path.c{stroke:light-dark(#fff,#111);stroke-width:.8}
+#hx path.lit{stroke:var(--red);stroke-width:2}
+#hx path.c:hover{stroke:var(--ink);stroke-width:1.5}
+
+</style>
+<section class="wrap"><div class="box" id="box"><div id="stage"><svg id="hx" role="img" aria-label="六边形底图：横向年份，竖向区域"></svg></div></div><p class="hint">滚轮或双指缩放，按住拖动平移。</p></section>
+<style>
+.det{padding-block:10px 40px;min-height:5em}
+.det h2{font-size:20px;margin:0}
+.det p{margin:4px 0 0;max-width:46em}
+.det small{color:var(--mute)}
+.gl{margin:8px 0;padding-left:0;list-style:none;border-top:2px solid var(--ink)}
+.gl li{border-bottom:1px solid var(--line);padding:6px 0}
+.gl li.me{background:light-dark(#fbe9ea,#2a1416)}
+.gl span{font-size:14px;color:var(--mute)}
+</style>
+<section class="wrap det" id="det"></section>
+<script>
+// 1815–1848 事件表（v0）。都是通行史实，出处栏待对照埃文斯《竞逐权力》第一章核对。
+// k: rev 革命与起义 / dip 会议与条约 / law 法律与制度 / soc 工业与社会 / idea 思想与著作
+const EVENTS = [
+  {y:1815,m:6,k:"dip",t:"维也纳会议最终议定书",p:"维也纳",lon:16.37,lat:48.21,d:"列强重划拿破仑之后的欧洲版图，恢复各国正统王朝。"},
+  {y:1815,m:6,k:"rev",t:"滑铁卢战役",p:"滑铁卢",lon:4.41,lat:50.68,d:"拿破仑百日王朝终结，被流放圣赫勒拿岛。"},
+  {y:1815,m:6,k:"law",t:"德意志邦联成立",p:"法兰克福",lon:8.68,lat:50.11,d:"39 个邦组成松散联盟，邦联议会设在法兰克福，奥地利任主席。"},
+  {y:1815,m:9,k:"dip",t:"神圣同盟",p:"巴黎",lon:2.35,lat:48.86,d:"俄、奥、普三国君主以基督教原则结盟，维护君主秩序。"},
+  {y:1815,m:3,k:"law",t:"英国谷物法",p:"伦敦",lon:-0.13,lat:51.51,d:"限制外国粮食进口，保护地主利益，城市里的面包价格居高不下。"},
+  {y:1817,m:10,k:"rev",t:"瓦特堡节",p:"爱森纳赫",lon:10.31,lat:50.97,d:"德意志大学生集会，要求统一与宪法，焚烧反动书籍。"},
+  {y:1818,m:10,k:"dip",t:"亚琛会议",p:"亚琛",lon:6.08,lat:50.78,d:"法国被接纳回列强协调体系，占领军撤出法国。"},
+  {y:1819,m:3,k:"rev",t:"科策布遇刺",p:"曼海姆",lon:8.47,lat:49.49,d:"大学生桑德刺杀保守派剧作家科策布，成为镇压的借口。"},
+  {y:1819,m:8,k:"rev",t:"彼得卢屠杀",p:"曼彻斯特",lon:-2.24,lat:53.48,d:"要求议会改革的集会遭骑兵冲击，十余人死亡。"},
+  {y:1819,m:9,k:"law",t:"卡尔斯巴德决议",p:"卡尔斯巴德",lon:12.87,lat:50.23,d:"大学派驻学监、解雇自由派教授、解散学生协会、实行新闻审查。"},
+  {y:1820,m:1,k:"rev",t:"西班牙里埃戈起义",p:"加的斯",lon:-6.29,lat:36.53,d:"军队起义，迫使斐迪南七世恢复 1812 年宪法。"},
+  {y:1820,m:7,k:"rev",t:"那不勒斯革命",p:"那不勒斯",lon:14.27,lat:40.85,d:"烧炭党人起事，两西西里国王被迫颁布宪法。"},
+  {y:1820,m:8,k:"rev",t:"葡萄牙革命",p:"波尔图",lon:-8.61,lat:41.15,d:"自由派要求召开议会、制定宪法。"},
+  {y:1820,m:10,k:"dip",t:"特罗保会议",p:"特罗保",lon:17.90,lat:49.94,d:"俄、奥、普宣布有权干涉别国革命。"},
+  {y:1820,m:11,k:"idea",t:"黑格尔《法哲学原理》",p:"柏林",lon:13.40,lat:52.52,d:"“凡是合乎理性的都是现实的”：国家被视为伦理理念的实现。"},
+  {y:1821,m:3,k:"rev",t:"皮埃蒙特起义",p:"都灵",lon:7.69,lat:45.07,d:"自由派军官要求宪法，被奥地利军队镇压。"},
+  {y:1821,m:3,k:"rev",t:"希腊独立战争爆发",p:"伯罗奔尼撒",lon:22.11,lat:37.04,d:"希腊人起义反抗奥斯曼统治，在欧洲激起亲希腊热潮。"},
+  {y:1822,m:10,k:"dip",t:"维罗纳会议",p:"维罗纳",lon:10.99,lat:45.44,d:"授权法国出兵西班牙；英国开始脱离会议体系。"},
+  {y:1823,m:4,k:"rev",t:"法军干涉西班牙",p:"马德里",lon:-3.70,lat:40.42,d:"法军进入西班牙，恢复斐迪南七世的绝对王权。"},
+  {y:1825,m:9,k:"soc",t:"斯托克顿—达灵顿铁路",p:"斯托克顿",lon:-1.32,lat:54.57,d:"第一条使用蒸汽机车的公共铁路通车。"},
+  {y:1825,m:12,k:"rev",t:"十二月党人起义",p:"圣彼得堡",lon:30.31,lat:59.94,d:"贵族军官要求宪政，被尼古拉一世镇压。"},
+  {y:1827,m:10,k:"dip",t:"纳瓦里诺海战",p:"皮洛斯",lon:21.70,lat:36.91,d:"英法俄联合舰队击败奥斯曼—埃及舰队，希腊独立的转折点。"},
+  {y:1829,m:4,k:"law",t:"天主教徒解放法",p:"伦敦",lon:-0.13,lat:51.51,d:"天主教徒获准进入英国议会、担任公职。"},
+  {y:1830,m:2,k:"dip",t:"希腊独立获承认",p:"纳夫普利奥",lon:22.80,lat:37.57,d:"伦敦议定书承认希腊为独立王国。"},
+  {y:1830,m:7,k:"rev",t:"法国七月革命",p:"巴黎",lon:2.35,lat:48.86,d:"查理十世被推翻，路易-菲利普建立七月王朝，选举权仍以财产为限。"},
+  {y:1830,m:8,k:"rev",t:"比利时革命",p:"布鲁塞尔",lon:4.35,lat:50.85,d:"南部诸省脱离尼德兰联合王国，宣布独立。"},
+  {y:1830,m:9,k:"soc",t:"利物浦—曼彻斯特铁路",p:"利物浦",lon:-2.98,lat:53.41,d:"第一条城际客货铁路，铁路时代开始。"},
+  {y:1830,m:11,k:"rev",t:"波兰十一月起义",p:"华沙",lon:21.01,lat:52.23,d:"反抗俄国统治，1831 年被镇压，大批波兰人流亡西欧。"},
+  {y:1831,m:11,k:"soc",t:"里昂丝织工人起义",p:"里昂",lon:4.84,lat:45.76,d:"工人为计件工价起义，一度控制城市。"},
+  {y:1831,m:7,k:"idea",t:"马志尼创立青年意大利",p:"马赛",lon:5.37,lat:43.30,d:"流亡中创立组织，主张意大利统一为民主共和国。"},
+  {y:1832,m:5,k:"rev",t:"汉巴赫节",p:"汉巴赫",lon:8.13,lat:49.33,d:"约三万人集会，要求德意志统一与人民主权，随后遭到镇压。"},
+  {y:1832,m:6,k:"law",t:"英国议会改革法",p:"伦敦",lon:-0.13,lat:51.51,d:"重新分配议席，扩大中产阶级选举权，工人仍被排除在外。"},
+  {y:1833,m:8,k:"law",t:"英国工厂法",p:"伦敦",lon:-0.13,lat:51.51,d:"限制童工工时，设立工厂视察员。"},
+  {y:1834,m:1,k:"law",t:"德意志关税同盟生效",p:"柏林",lon:13.40,lat:52.52,d:"普鲁士主导的关税同盟，把奥地利排除在外。"},
+  {y:1834,m:8,k:"law",t:"英国新济贫法",p:"伦敦",lon:-0.13,lat:51.51,d:"贫民须进入济贫院才能获得救济，条件刻意苛刻。"},
+  {y:1835,m:1,k:"idea",t:"托克维尔《论美国的民主》",p:"巴黎",lon:2.35,lat:48.86,d:"民主是不可阻挡的趋势，危险在于“多数的暴政”。"},
+  {y:1835,m:6,k:"idea",t:"施特劳斯《耶稣传》",p:"图宾根",lon:9.06,lat:48.52,d:"把福音书当作神话来做历史批判，震动德意志宗教界。"},
+  {y:1837,m:11,k:"law",t:"哥廷根七君子",p:"哥廷根",lon:9.93,lat:51.54,d:"七位教授抗议汉诺威国王废除宪法，被解职，格林兄弟在其中。"},
+  {y:1838,m:5,k:"soc",t:"《人民宪章》发表",p:"伦敦",lon:-0.13,lat:51.51,d:"宪章运动要求成年男子普选权等六条，全国请愿屡遭拒绝。"},
+  {y:1839,m:4,k:"dip",t:"伦敦条约：比利时中立",p:"布鲁塞尔",lon:4.35,lat:50.85,d:"列强承认比利时独立并保证其永久中立。"},
+  {y:1839,m:11,k:"law",t:"奥斯曼坦齐马特改革",p:"伊斯坦布尔",lon:28.98,lat:41.01,d:"花厅御诏承诺保障臣民生命财产、改革税制与征兵。"},
+  {y:1844,m:6,k:"soc",t:"西里西亚织工起义",p:"彼得斯瓦尔道",lon:16.58,lat:50.71,d:"手工织工不堪工价下跌而起事，被普鲁士军队镇压。"},
+  {y:1845,m:9,k:"soc",t:"爱尔兰大饥荒开始",p:"爱尔兰",lon:-8.0,lat:53.0,d:"马铃薯枯萎病连年歉收，约百万人死亡，百万人移民。"},
+  {y:1846,m:2,k:"rev",t:"克拉科夫起义",p:"克拉科夫",lon:19.94,lat:50.06,d:"波兰起义失败，克拉科夫共和国被并入奥地利。"},
+  {y:1846,m:6,k:"law",t:"英国废除谷物法",p:"伦敦",lon:-0.13,lat:51.51,d:"粮食自由贸易取代对地主的保护。"},
+  {y:1847,m:11,k:"rev",t:"瑞士分离主义联盟战争",p:"卢塞恩",lon:8.31,lat:47.05,d:"天主教诸州与联邦的短暂内战，次年制定联邦宪法。"},
+  {y:1848,m:1,k:"rev",t:"巴勒莫起义",p:"巴勒莫",lon:13.36,lat:38.12,d:"1848 年欧洲革命的第一声。"},
+  {y:1848,m:2,k:"idea",t:"《共产党宣言》",p:"伦敦",lon:-0.13,lat:51.51,d:"马克思、恩格斯为共产主义者同盟写成：“一个幽灵在欧洲游荡”。"},
+  {y:1848,m:2,k:"rev",t:"巴黎二月革命",p:"巴黎",lon:2.35,lat:48.86,d:"路易-菲利普退位，第二共和国成立，宣布成年男子普选。"},
+  {y:1848,m:3,k:"rev",t:"维也纳三月革命",p:"维也纳",lon:16.37,lat:48.21,d:"梅特涅下台流亡，三十多年的维也纳秩序崩塌。"},
+  {y:1848,m:3,k:"rev",t:"柏林三月革命",p:"柏林",lon:13.40,lat:52.52,d:"街垒战后，普鲁士国王答应召开议会、制定宪法。"},
+  {y:1848,m:3,k:"rev",t:"米兰五日",p:"米兰",lon:9.19,lat:45.46,d:"市民起义赶走奥地利守军，撒丁王国随即对奥宣战。"},
+  {y:1848,m:3,k:"rev",t:"匈牙利革命",p:"佩斯",lon:19.04,lat:47.50,d:"《十二条》要求自治与新闻自由，匈牙利获得责任内阁。"},
+  {y:1848,m:3,k:"law",t:"撒丁王国宪法",p:"都灵",lon:7.69,lat:45.07,d:"《阿尔贝蒂诺宪章》后来成为统一意大利的宪法，沿用到 1946 年。"},
+  {y:1848,m:5,k:"law",t:"法兰克福国民议会",p:"法兰克福",lon:8.68,lat:50.11,d:"全德意志第一次选举产生的议会，讨论统一与宪法。"},
+  {y:1848,m:6,k:"rev",t:"布拉格起义",p:"布拉格",lon:14.44,lat:50.08,d:"斯拉夫人大会期间爆发起义，被温迪施格雷茨炮轰镇压。"},
+  {y:1848,m:6,k:"rev",t:"巴黎六月起义",p:"巴黎",lon:2.35,lat:48.86,d:"国家工场被关闭，工人起义被卡芬雅克镇压，数千人死亡。"},
+  {y:1848,m:12,k:"law",t:"路易-拿破仑当选总统",p:"巴黎",lon:2.35,lat:48.86,d:"普选产生的第一位法国总统，三年后政变称帝。"}
+];
+
+
+const EXTRA=[
+ {y:1789,m:7,k:"rev",t:"法国大革命",p:"巴黎",d:"攻占巴士底狱，旧制度崩塌的开始。"},
+ {y:1799,m:11,k:"rev",t:"雾月政变",p:"巴黎",d:"拿破仑夺取政权，成为第一执政。"},
+ {y:1804,m:12,k:"law",t:"拿破仑称帝 · 民法典",p:"巴黎",d:"拿破仑加冕称帝，同年颁布《民法典》。"},
+ {y:1806,m:8,k:"dip",t:"神圣罗马帝国解体",p:"维也纳",d:"弗朗茨二世放弃帝号，德意志进入莱茵联邦时代。"},
+ {y:1812,m:6,k:"rev",t:"拿破仑入侵俄国",p:"圣彼得堡",d:"大军团远征莫斯科，冬季溃败。"},
+ {y:1853,m:10,k:"rev",t:"克里米亚战争",p:"伊斯坦布尔",d:"英法与奥斯曼对俄作战，维也纳体系进一步瓦解。"},
+ {y:1859,m:11,k:"idea",t:"达尔文《物种起源》",p:"伦敦",d:"自然选择学说出版，冲击神学与道德的根基。"},
+ {y:1861,m:3,k:"law",t:"意大利王国成立",p:"都灵",d:"撒丁国王成为意大利国王。"},
+ {y:1861,m:3,k:"law",t:"俄国废除农奴制",p:"圣彼得堡",d:"亚历山大二世颁布解放农奴法令。"},
+ {y:1866,m:7,k:"rev",t:"普奥战争",p:"柏林",d:"普鲁士击败奥地利，奥地利被排除出德意志事务。"},
+ {y:1867,m:3,k:"law",t:"奥匈折衷",p:"维也纳",d:"奥地利帝国改组为奥匈二元君主国。"},
+ {y:1870,m:7,k:"rev",t:"普法战争",p:"巴黎",d:"法国战败，第二帝国覆灭。"},
+ {y:1871,m:1,k:"law",t:"德意志帝国成立",p:"柏林",d:"普鲁士国王在凡尔赛宫称德意志皇帝。"},
+ {y:1871,m:3,k:"rev",t:"巴黎公社",p:"巴黎",d:"巴黎工人与国民自卫军建立公社，五月被镇压。"},
+ {y:1878,m:6,k:"dip",t:"柏林会议",p:"伊斯坦布尔",d:"列强重划巴尔干，塞尔维亚、罗马尼亚等获得独立。"},
+ {y:1889,m:7,k:"soc",t:"第二国际成立",p:"巴黎",d:"各国社会主义政党的国际组织。"},
+ {y:1905,m:1,k:"rev",t:"俄国 1905 年革命",p:"圣彼得堡",d:"“流血星期日”之后的全国性革命。"},
+ {y:1914,m:6,k:"rev",t:"萨拉热窝事件 · 一战",p:"维也纳",d:"奥匈皇储遇刺，第一次世界大战爆发。"}
+];
+
+{
+const REG=[["am","美洲",205],["uk","英国",0],["no","北欧",185],["low","低地",30],["fr","法国",225],["de","德意志诸邦",48],["ch","瑞士",165],["at","奥地利",95],["it","意大利诸邦",130],["ib","伊比利亚",285],["pl","俄国与波兰",315],["bk","巴尔干与奥斯曼",15],["ot","其他世界",260]];
+const PLACE={维也纳:"at",卡尔斯巴德:"at",特罗保:"at",佩斯:"at",布拉格:"at",滑铁卢:"low",布鲁塞尔:"low",法兰克福:"de",爱森纳赫:"de",亚琛:"de",曼海姆:"de",柏林:"de",汉巴赫:"de",图宾根:"de",哥廷根:"de",彼得斯瓦尔道:"de",巴黎:"fr",里昂:"fr",马赛:"fr",伦敦:"uk",曼彻斯特:"uk",斯托克顿:"uk",利物浦:"uk",爱尔兰:"uk",加的斯:"ib",波尔图:"ib",马德里:"ib",那不勒斯:"it",都灵:"it",维罗纳:"it",米兰:"it",巴勒莫:"it",伯罗奔尼撒:"bk",皮洛斯:"bk",纳夫普利奥:"bk",伊斯坦布尔:"bk",圣彼得堡:"pl",华沙:"pl",克拉科夫:"pl",卢塞恩:"ch"};
+// 事件组（补）：相关的事件归成一组，点一格整组亮起
+const GROUPS={
+ nap:["拿破仑时代",["法国大革命","雾月政变","拿破仑称帝 · 民法典","神圣罗马帝国解体","拿破仑入侵俄国","滑铁卢战役","维也纳会议最终议定书"]],
+ rep:["维也纳体系的压制",["神圣同盟","亚琛会议","卡尔斯巴德决议","科策布遇刺","特罗保会议","维罗纳会议","法军干涉西班牙","哥廷根七君子"]],
+ w20:["1820 年代革命潮",["西班牙里埃戈起义","那不勒斯革命","葡萄牙革命","皮埃蒙特起义","十二月党人起义"]],
+ east:["希腊与东方问题",["希腊独立战争爆发","纳瓦里诺海战","希腊独立获承认","克里米亚战争","柏林会议","奥斯曼坦齐马特改革"]],
+ w30:["1830 年革命潮",["法国七月革命","比利时革命","波兰十一月起义","伦敦条约：比利时中立"]],
+ w48:["1848 年革命",["巴勒莫起义","巴黎二月革命","维也纳三月革命","柏林三月革命","米兰五日","匈牙利革命","撒丁王国宪法","法兰克福国民议会","布拉格起义","巴黎六月起义","路易-拿破仑当选总统","《共产党宣言》"]],
+ nat:["民族统一",["瓦特堡节","汉巴赫节","马志尼创立青年意大利","德意志关税同盟生效","克拉科夫起义","瑞士分离主义联盟战争","意大利王国成立","普奥战争","普法战争","德意志帝国成立","奥匈折衷"]],
+ ind:["工业化与社会问题",["英国谷物法","彼得卢屠杀","斯托克顿—达灵顿铁路","利物浦—曼彻斯特铁路","里昂丝织工人起义","英国工厂法","英国新济贫法","《人民宪章》发表","西里西亚织工起义","爱尔兰大饥荒开始","英国废除谷物法","巴黎公社","第二国际成立","俄国废除农奴制"]],
+ ref:["改革与宪政",["天主教徒解放法","英国议会改革法","托克维尔《论美国的民主》"]],
+ idea:["思想与信仰",["黑格尔《法哲学原理》","施特劳斯《耶稣传》","达尔文《物种起源》"]],
+ war:["走向大战",["俄国 1905 年革命","萨拉热窝事件 · 一战"]]};
+const G_OF={};Object.entries(GROUPS).forEach(([g,[,l]])=>l.forEach(t=>G_OF[t]=g));
+const Y0=1789,Y1=1914,NY=Y1-Y0+1;
+const REAL=[...EVENTS,...EXTRA].map(e=>({y:e.y,m:e.m,r:PLACE[e.p]||"fr",t:e.t,p:e.p,d:e.d,g:G_OF[e.t]||null,test:false}));
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const W8={uk:12,fr:12,de:12,at:8,it:8,pl:7,bk:6,ib:5,low:4,no:3,ch:2,am:5,ot:4};
+const TEST=[];{const ks=Object.keys(W8),tot=ks.reduce((a,k)=>a+W8[k],0);for(let i=0;i<1000;i++){let x=rnd()*tot,k=ks[0];for(const q of ks){if((x-=W8[q])<0){k=q;break}}TEST.push({y:Y0+Math.floor(rnd()*NY),m:1+Math.floor(rnd()*12),r:k,t:"测试事件 "+(i+1),p:"",d:"随机生成，只用来测试底图容量。",g:null,test:true})}}
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const GORD=Object.keys(GROUPS);
+let selG=null,selE=null,VB=[1,1];const view={x:0,y:0,k:1};
+function applyTilt(){$("stage").style.transform=`rotateX(${+$("tilt").value}deg)`}
+function setView(){const g=document.getElementById("vp");if(g)g.setAttribute("transform",`translate(${view.x} ${view.y}) scale(${view.k})`)}
+function zoomAt(f,cx,cy){const k=Math.min(8,Math.max(.6,view.k*f));const r=k/view.k;view.x=cx-(cx-view.x)*r;view.y=cy-(cy-view.y)*r;view.k=k;setView()}
+function svgPt(e){const s=$("hx"),r=s.getBoundingClientRect();return[(e.clientX-r.left)/r.width*VB[0],(e.clientY-r.top)/r.height*VB[1]]}
+function draw(){
+  const S=+$("sz").value,data=REAL.concat($("test").checked?TEST:[]);
+  const by={};data.forEach(e=>{const k=e.r+"|"+e.y;(by[k]=by[k]||[]).push(e)});
+  Object.values(by).forEach(l=>l.sort((a,b)=>(GORD.indexOf(a.g)+99*(a.g==null))-(GORD.indexOf(b.g)+99*(b.g==null))||a.m-b.m));
+  const HW=1.5*S,HH=Math.sqrt(3)*S,LM=120,TOP=46;
+  const dec=y=>Math.floor(y/10)*10;
+  const thick={};REG.forEach(([id])=>{for(let d=1780;d<=1910;d+=10){let m=0;for(let y=Math.max(d,Y0);y<Math.min(d+10,Y1+1);y++)m=Math.max(m,(by[id+"|"+y]||[]).length);thick[id+"|"+d]=Math.max(1,m)}});
+  // 每列：区域依次占若干行
+  const grid=[];let maxRows=0;
+  for(let c=0;c<NY;c++){const y=Y0+c,col=[];REG.forEach(([id],ri)=>{const n=thick[id+"|"+dec(y)],ev=by[id+"|"+y]||[];for(let k=0;k<n;k++)col.push({ri,id,e:ev[k]||null,first:k===0})});grid.push(col);maxRows=Math.max(maxRows,col.length)}
+  const W=LM+NY*HW+S*2+40,H=TOP+(maxRows+1)*HH+30;
+  const sv=$("hx");sv.setAttribute("viewBox",`0 0 ${W} ${H}`);sv.setAttribute("preserveAspectRatio","xMidYMid meet");VB=[W,H];
+  const cx=c=>LM+S+c*HW,cy=(c,r)=>TOP+HH/2+r*HH+(c%2)*HH/2;
+  const V=(x,y)=>Array.from({length:6},(_,i)=>{const a=Math.PI/3*i;return[x+S*Math.cos(a),y+S*Math.sin(a)]});
+  const nb=(c,r,dir)=>{const odd=c%2;return[[c+1,odd?r+1:r],[c,r+1],[c-1,odd?r+1:r],[c-1,odd?r:r-1],[c,r-1],[c+1,odd?r:r-1]][dir]};
+  let h="";
+  if($("tk").checked){for(let c=0;c<NY;c++){const y=Y0+c,x=cx(c),big=y%10===0;h+=`<line class="tk" x1="${x}" x2="${x}" y1="${big?TOP-20:TOP-10}" y2="${TOP-4}" stroke-width="${big?1.4:.8}"/>`;if(big)h+=`<text class="yl" x="${x}" y="${TOP-24}">${y}</text>`}
+    h+=`<line class="tk" x1="${cx(0)}" x2="${cx(NY-1)}" y1="${TOP-4}" y2="${TOP-4}" stroke-width=".8"/>`}
+  const dimOn=selG!=null;
+  let edges="",labels="";
+  grid.forEach((col,c)=>col.forEach((cell,r)=>{const x=cx(c),y=cy(c,r),hu=REG[cell.ri][2],e=cell.e,pts=V(x,y);
+    let fill=`hsl(${hu} 40% ${cell.ri%2?88:92}%)`,cls="g",title="";
+    if(e){fill=e.test?`hsl(${hu} 22% 70%)`:`hsl(${hu} 62% 42%)`;cls="c";title=`<title>${e.y} ${esc(e.t)}</title>`}
+    const lit=dimOn&&e&&e.g===selG,dim=dimOn&&!lit;
+    const sh=e?S*.5:S*.22;h+=`<path d="M${pts.map(p=>p[0].toFixed(1)+" "+(p[1]+sh).toFixed(1)).join("L")}Z" fill="${e?`hsl(${hu} 45% 28%)`:`hsl(${hu} 20% 70%)`}" opacity="${dim?.3:1}"/>`;
+    h+=`<path class="${cls} ${lit?'lit':''}" ${e?`data-k="${c}:${r}"`:""} d="M${pts.map(p=>p[0].toFixed(1)+" "+p[1].toFixed(1)).join("L")}Z" fill="${fill}" opacity="${dim?(e?.25:.6):1}">${title}</path>`;
+    if($("bd").checked)for(let d=0;d<6;d++){const[nc,nr]=nb(c,r,d),n=grid[nc]&&grid[nc][nr];if(!n||n.ri!==cell.ri){const a=pts[d],b=pts[(d+1)%6];edges+=`M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`}}
+    if(cell.first&&(Y0+c)%10===0&&thick[cell.id+"|"+(Y0+c)]>=2)labels+=`<text class="bl" x="${x-S*.7}" y="${y-HH*.15}" style="fill:hsl(${hu} 55% 28%)">${REG[cell.ri][1]}</text>`;
+  }));
+  if(edges)h+=`<path d="${edges}" fill="none" stroke="light-dark(#5b5144,#bbb)" stroke-width="1.6" stroke-linecap="round"/>`;
+  h+=labels;
+  grid[1].forEach((cell,r)=>{if(cell.first)h+=`<text class="rl" x="${LM-6}" y="${cy(1,r)+4}">${REG[cell.ri][1]}</text>`});
+  sv.innerHTML=`<g id="vp" transform="translate(${view.x} ${view.y}) scale(${view.k})">${h}</g>`;
+  sv._grid=grid;applyTilt();
+  const real=data.filter(e=>!e.test).length;
+  $("stat").innerHTML=`现在共 <b>${data.length}</b> 件（真实 ${real} 件${$("test").checked?"，测试 1000 件":""}）。最高的一列 <b>${maxRows}</b> 格。`;
+}
+function detail(e){
+  if(!e){$("det").innerHTML="<p>点一个格子：同一组的事件会全部亮起来。</p>";return}
+  if(e.g){const[gn,list]=GROUPS[e.g];const evs=REAL.filter(x=>x.g===e.g).sort((a,b)=>a.y-b.y||a.m-b.m);
+    $("det").innerHTML=`<h2>${esc(gn)}<small> · ${evs.length} 件</small></h2><ol class="gl">${evs.map(x=>`<li class="${x===e?'me':''}"><b>${x.y}.${x.m}</b> ${esc(x.t)}<small> · ${esc(REG.find(r=>r[0]===x.r)[1])}</small><br><span>${esc(x.d)}</span></li>`).join("")}</ol><small>分组是我补的，事件为通行史实，待核对。</small>`}
+  else $("det").innerHTML=`<h2>${e.y} 年 ${e.m} 月 · ${esc(e.t)}</h2><p>${esc(e.d)}</p><small>${e.test?"测试数据":"还没有分组"}</small>`;
+}
+$("hx").addEventListener("click",ev=>{const p=ev.target.closest("path.c");if(!p){selG=null;selE=null;draw();detail(null);return}const[c,r]=p.dataset.k.split(":").map(Number),e=$("hx")._grid[c][r].e;selE=e;selG=e.g&&selG!==e.g?e.g:(e.g?null:null);draw();detail(selG?e:(e.g?null:e))});
+["sz","test","tk","bd"].forEach(i=>$(i).addEventListener("input",()=>{draw()}));
+$("tilt").addEventListener("input",applyTilt);
+$("zin").addEventListener("click",()=>zoomAt(1.4,VB[0]/2,VB[1]/2));$("zout").addEventListener("click",()=>zoomAt(1/1.4,VB[0]/2,VB[1]/2));$("zre").addEventListener("click",()=>{view.x=0;view.y=0;view.k=1;setView()});
+{const box=$("box"),pts=new Map();let last=null,moved=0,pinch=null;
+ box.addEventListener("wheel",e=>{e.preventDefault();const[x,y]=svgPt(e);zoomAt(e.deltaY<0?1.15:1/1.15,x,y)},{passive:false});
+ box.addEventListener("pointerdown",e=>{pts.set(e.pointerId,[e.clientX,e.clientY]);moved=0;if(pts.size===1)last=[e.clientX,e.clientY];if(pts.size===2){const[a,b]=[...pts.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1])}});
+ box.addEventListener("pointermove",e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);
+   if(pts.size===2&&pinch){const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);zoomAt(d/pinch,VB[0]/2,VB[1]/2);pinch=d;moved=99;return}
+   if(last){const r=$("hx").getBoundingClientRect(),dx=(e.clientX-last[0])/r.width*VB[0],dy=(e.clientY-last[1])/r.height*VB[1];moved+=Math.abs(dx)+Math.abs(dy);if(moved>4){box.classList.add("drag");view.x+=dx;view.y+=dy;setView()}last=[e.clientX,e.clientY]}});
+ const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null;if(!pts.size){last=null;box.classList.remove("drag")}};
+ box.addEventListener("pointerup",up);box.addEventListener("pointercancel",up);
+ box.addEventListener("click",e=>{if(moved>4){e.stopPropagation();e.preventDefault()}},true);}
+draw();detail(null);
+}
+</script>
+</body>
+</html>
