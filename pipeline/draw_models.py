@@ -27,7 +27,8 @@ def base():                                     # 六角木座 + 投影
     pts = [(cx + rx * math.cos(math.pi / 3 * i), cy + ry * math.sin(math.pi / 3 * i)) for i in range(6)]
     down = lambda p: (p[0], p[1] + hgt)
     side = ''.join(P([pts[i], pts[i + 1], down(pts[i + 1]), down(pts[i])], sh(W, f)) for i, f in ((0, .7), (1, .82), (2, .7)))
-    return f'<ellipse cx="{cx + 4}" cy="{cy + hgt + 8}" rx="{rx + 6}" ry="{ry}" fill="#000" opacity=".18"/>' + side + P(pts, W)
+    # 木座包在 <g id="base"> 里：引擎按区域把它重新上色（颜色只表示区域）
+    return f'<ellipse cx="{cx + 4}" cy="{cy + hgt + 8}" rx="{rx + 6}" ry="{ry}" fill="#000" opacity=".18"/><g id="base">' + side + P(pts, W) + '</g>'
 
 def book(x, y, w, h, c):                        # 平放的合上的书：正面是书口，顶面是封面
     return (P([(x, y), (x + DX, y + DY), (x + w + DX, y + DY), (x + w, y)], c) +

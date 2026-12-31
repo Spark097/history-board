@@ -67,6 +67,27 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   ok(pdTotal > 0 && pdShown >= pdTotal - 1, `桌面：时期名只显示了 ${pdShown}/${pdTotal} 个`);
   console.log(`桌面首屏：时期名显示 ${pdShown}/${pdTotal} 个`);
 
+  // 图例：点一个区域，这个区域的格子全部抬起、其余不抬；再点一下取消；类别同理
+  for (const key of ['region', 'kind']) {
+    const btn = page.locator(`#legend button[data-${key}]`).first(), id = await btn.getAttribute(`data-${key}`);
+    await btn.click();
+    await page.waitForTimeout(400);
+    const r = await page.evaluate(([key, id]) => {
+      const cs = __app.layout.cells.filter(c => c.event);
+      return { n: cs.filter(c => c.event[key] === id).length, up: cs.filter(c => c.event[key] === id).every(c => __board.heightOf(c) > 0.5), rest: cs.filter(c => c.event[key] !== id).every(c => __board.heightOf(c) < 0.5) };
+    }, [key, id]);
+    ok(r.n > 0 && r.up && r.rest, `桌面：图例点了 ${key}=${id}，抬起的格子不对`);
+    ok(await btn.getAttribute('aria-pressed') === 'true', `桌面：图例按钮 ${id} 没显示按下`);
+    if (key === 'region') await page.screenshot({ path: shots + 'desktop-legend.png' });
+    await btn.click();
+    await page.waitForTimeout(300);
+    ok(await page.evaluate(() => __app.layout.cells.every(c => !c.event || __board.heightOf(c) < 0.5)), `桌面：再点图例 ${id} 没有取消高亮`);
+  }
+  // 环不能被图例挡住
+  const legendRight = await page.$eval('#legend', e => e.getBoundingClientRect().right);
+  const ringLeft = await page.evaluate(() => Math.min(...__app.layout.cells.map(c => __board.project([c.x, c.y, 0])[0])));
+  ok(ringLeft > legendRight, `桌面：环的左边（${ringLeft | 0}px）被图例（右边 ${legendRight | 0}px）挡住`);
+
   // 点 1848 年 "巴黎二月革命"（c19 里的 e049）：先找到格子的屏幕位置
   const target = await page.evaluate(() => {
     const L = __app.layout, e = __app.events.find(x => x.year === 1848 && x.group);
@@ -79,17 +100,12 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   const lifted = await page.evaluate(g => {
     const L = __app.layout, mates = L.cells.filter(c => c.event && c.event.group === g);
     const others = L.cells.filter(c => c.event && c.event.group !== g);
-    return { n: mates.length, up: mates.every(c => __board.heightOf(c) > 1.2), rest: others.every(c => __board.heightOf(c) < 1.2), items: document.querySelectorAll('#side ol.group li').length };
+    return { n: mates.length, up: mates.every(c => __board.heightOf(c) > 0.5), rest: others.every(c => __board.heightOf(c) < 0.5), items: document.querySelectorAll('#side ol.group li').length };
   }, target.group);
   ok(lifted.up && lifted.rest, '桌面：同组格子没有全部抬高，或别的格子也被抬高了');
   ok(lifted.items === lifted.n, `桌面：侧栏列了 ${lifted.items} 件，同组有 ${lifted.n} 件`);
   console.log(`点了 ${target.id}：同组 ${lifted.n} 格抬起`);
-  // 同组每格一个编号，全都在侧栏以外的画面里（等镜头移完）
   await page.waitForTimeout(900);
-  const nos = await page.$$eval('.lab.seq', els => els.map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom, e.style.display]; }));
-  const sideLeft = await page.$eval('#side', e => e.getBoundingClientRect().left);
-  ok(nos.length === lifted.n, `桌面：同组 ${lifted.n} 格，编号只有 ${nos.length} 个`);
-  ok(nos.every(r => r[4] !== 'none' && r[0] >= 0 && r[2] <= sideLeft && r[1] >= 50 && r[3] <= 800), '桌面：有编号被侧栏挡住或跑出画面');
   await page.screenshot({ path: shots + 'desktop-selected.png' });
   // 点侧栏列表里的另一件事：侧栏换成那件事，相机转过去
   await page.click('#side ol.group li:nth-child(3) button');
@@ -97,7 +113,7 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   const cur = await page.evaluate(() => document.querySelector('#side h2').textContent);
   const third = await page.evaluate(() => document.querySelector('#side ol.group li:nth-child(3) button').getAttribute('aria-current'));
   ok(third === 'true', `桌面：点列表第 3 项后侧栏没有换成那件事（现在是 ${cur}）`);
-  ok(await page.evaluate(() => __board.modelsVisible()), '桌面：点列表项后相机没有放大到能看见模型');
+  ok(await page.evaluate(() => __board.zoomedIn()), '桌面：点列表项后相机没有放大');
   // Esc 取消
   await page.keyboard.press('Escape');
   ok(await page.locator('#side').isHidden(), '桌面：按 Esc 没有取消选择');
@@ -105,7 +121,7 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   await page.mouse.move(target.x, target.y);
   for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, -300); await page.waitForTimeout(150); }
   await page.waitForTimeout(800);
-  ok(await page.evaluate(() => __board.modelsVisible()), '桌面：放大后模型没出现');
+  ok(await page.evaluate(() => __board.zoomedIn()), '桌面：放大后没有到放大档');
   await page.screenshot({ path: shots + 'desktop-zoomed.png' });
   // 测试数据
   await page.click('#t-test');

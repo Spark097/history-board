@@ -38,13 +38,14 @@ async function main() {
     board.setLayout(L);
     buildLabels();
     $('stat').textContent = `${current.length} 件 · 最高一摞 ${L.maxStack} 件`;
+    renderLegend();
   }
 
   // ---------- 标签层：HTML，跟着相机投影，模型挡不住 ----------
   // 年份：每十年一个，写在路面朝环内一侧（环内是空的，不会和格子挤）；首尾两年也标出来。
   // 区域名：写在每一簇格子旁边的空位上；全景用单字简称，放大到能看见模型时用全名；放不下就不显示（规则四）。
   let sel = null;
-  let years = [], regs = [], pds = [], nos = [];
+  let years = [], regs = [], pds = [];
   const regionOf = new Map(pack.regions.map(r => [r.id, r]));
   const ink = r => `rgb(${darken(darken(regionBase(r))).join(',')})`;
   function buildLabels() {
@@ -58,15 +59,11 @@ async function main() {
     // 时期名写在带子中间；起止年份小一号跟在后面，超出本包范围的一端加箭头
     pds = $('t-periods').checked ? L.periods.map(p => ({ spots: p.spots, name: p.name,
       span: `${p.cutStart ? '← ' : ''}${p.from}–${p.to}${p.cutEnd ? ' →' : ''}` })) : [];
-    // 选中事件组时，每格头上一个编号，和侧栏列表、路线的先后一致
-    nos = sel && sel.group ? board.groupCells(sel.group).map((d, i) => ({ d, n: i + 1, me: d.event.id === sel.eventId })) : [];
-    box.innerHTML = nos.map(l => `<span class="lab seq${l.me ? ' me' : ''}">${l.n}</span>`).join('')
-      + years.map(l => `<span class="lab yr${l.edge ? ' edge' : ''}">${esc(l.text)}</span>`).join('')
+    box.innerHTML = years.map(l => `<span class="lab yr${l.edge ? ' edge' : ''}">${esc(l.text)}</span>`).join('')
       + pds.map(l => `<span class="lab pd">${esc(l.name)}<small>${esc(l.span)}</small></span>`).join('')
       + regs.map(l => `<span class="lab rg" style="color:${ink(l.r)}"></span>`).join('');
     const spans = [...box.querySelectorAll('.lab')];
-    nos.forEach((l, i) => { l.el = spans[i]; });
-    const rest = spans.slice(nos.length);
+    const rest = spans;
     years.forEach((l, i) => { l.el = rest[i]; });
     pds.forEach((l, i) => { l.el = rest[years.length + i]; });
     regs.forEach((l, i) => { l.el = rest[years.length + pds.length + i]; l.text = ''; });
@@ -77,7 +74,7 @@ async function main() {
     if (raf) return;
     raf = requestAnimationFrame(() => {
       raf = 0;
-      const w = innerWidth, h = innerHeight, fs = w <= 640 ? 11 : 12, full = board.modelsVisible();
+      const w = innerWidth, h = innerHeight, fs = w <= 640 ? 11 : 12, full = board.zoomedIn();
       // 屏幕上按 24px 分格记已占的矩形，用来判断两个标签会不会叠在一起
       const G = 24, grid = new Map();
       const cellsOf = (a) => { const out = []; for (let gx = Math.floor(a[0] / G); gx <= Math.floor(a[2] / G); gx++) for (let gy = Math.floor(a[1] / G); gy <= Math.floor(a[3] / G); gy++) out.push(gx + ',' + gy); return out; };
@@ -85,11 +82,6 @@ async function main() {
       const take = a => cellsOf(a).forEach(k => { if (!grid.has(k)) grid.set(k, []); grid.get(k).push(a); });
       const onScreen = (x, y) => x > -40 && x < w + 40 && y > -20 && y < h + 20;
       const put = (el, x, y) => { el.style.display = ''; el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; };
-      // 编号最先放、一定放（同一摞里挨得太近时上下错开一点），其他标签让着它
-      for (const l of nos) {
-        const [x, y] = board.project([l.d.x, l.d.y, board.heightOf(l.d) + 0.1]), a = [x - 10, y - 10, x + 10, y + 10];
-        take(a); put(l.el, x, y);
-      }
       for (const l of years) {
         const [x, y] = board.project(l.p), hw = 18, a = [x - hw, y - 9, x + hw, y + 9];
         if (!onScreen(x, y) || hit(a)) { l.el.style.display = 'none'; continue; }
@@ -127,16 +119,40 @@ async function main() {
     });
   }
 
+  // ---------- 图例：区域和类别，点一下把这一类全部亮出来，再点一下取消 ----------
+  const ui = { legend: $('legend') };
+  function renderLegend() {
+    const n = (key, id) => current.filter(e => e[key] === id).length;
+    const on = (key, id) => (sel && sel[key] === id ? 'true' : 'false');
+    const regs = pack.regions.map(r => ({ r, c: n('region', r.id) })).filter(x => x.c);
+    const kinds = pack.kinds.map(k => ({ k, c: n('kind', k.id) })).filter(x => x.c);
+    ui.legend.innerHTML = `<h3>区域</h3><p>颜色 = 发生地</p>`
+      + regs.map(({ r, c }) => `<button data-region="${esc(r.id)}" aria-pressed="${on('region', r.id)}"><i style="background:rgb(${darken(regionBase(r)).join(',')})"></i><span>${esc(r.name)}</span><small>${c}</small></button>`).join('')
+      + `<h3>类别</h3><p>棋子形状 = 哪一类事</p>`
+      + kinds.map(({ k, c }) => `<button data-kind="${esc(k.id)}" aria-pressed="${on('kind', k.id)}"><img src="${esc(base + k.art)}" alt=""><span>${esc(k.name)}</span><small>${c}</small></button>`).join('');
+    ui.legend.querySelectorAll('button').forEach(b => {
+      b.onclick = () => {
+        const key = b.dataset.region ? 'region' : 'kind', id = b.dataset[key];
+        pick(sel && sel[key] === id ? null : { [key]: id });
+      };
+    });
+  }
+  // 图例选中：只换高亮，不动镜头、不开侧栏
+  function pick(p) {
+    sel = p; board.select(p); renderSide(null); renderLegend(); buildLabels();
+  }
+
   // ---------- 选择与侧栏 ----------
   function select(e, { fly = false } = {}) {
-    if (!e) { sel = null; board.select(null); renderSide(null); buildLabels(); return; }
+    if (!e) { pick(null); return; }
     sel = { group: e.group || null, eventId: e.id };
+    renderLegend();
     board.select(sel);
     renderSide(e);
     const cell = L.byEvent.get(e.id);
     // 侧栏（手机上是底部抽屉）以外能看见沙盘的那块区域
     const r = $('side').getBoundingClientRect(), wide = innerWidth > 640;
-    const box = wide ? [30, 80, r.left - 30, innerHeight - 30] : [20, 100, innerWidth - 20, r.top - 50];
+    const box = wide ? [ui.legend.getBoundingClientRect().right + 30, 80, r.left - 30, innerHeight - 30] : [20, 100, innerWidth - 20, r.top - 50];
     if (fly) board.flyTo(cell);
     else if (e.group) board.frame(board.groupCells(e.group), box);   // 有事件组：整组都放进画面
     else board.showInside(cell, box);
@@ -169,14 +185,18 @@ async function main() {
   $('t-ticks').onchange = ev => board.toggle('ticks', ev.target.checked);
   $('t-borders').onchange = ev => board.toggle('borders', ev.target.checked);
   $('t-periods').onchange = ev => { board.toggle('periods', ev.target.checked); buildLabels(); };
-  $('t-test').onchange = () => { build(); if (sel && !L.byEvent.has(sel.eventId)) select(null); };
+  $('t-test').onchange = () => { build(); if (sel && sel.eventId && !L.byEvent.has(sel.eventId)) select(null); };
   $('reset').onclick = () => board.reset();
   let wasPortrait = portrait();
   addEventListener('resize', () => { if (portrait() !== wasPortrait) { wasPortrait = portrait(); build(); } else placeLabels(); });
 
+  // 告诉引擎界面挡住了哪几条边，"整个环"就摆在剩下的地方
+  const setInsets = () => board.setInsets(innerWidth > 640 ? { left: 190, top: 62 } : { left: 8, top: 92 });
+  setInsets();
+  addEventListener('resize', setInsets);
   build();
   window.__app = { pack, get events() { return current; }, get layout() { return L; }, select: id => select(current.find(x => x.id === id), { fly: false }) };
-  document.body.classList.add('ready');
+  board.artReady.then(() => document.body.classList.add('ready'));  // 棋子底座上好色再算就绪
 }
 
 main().catch(err => {

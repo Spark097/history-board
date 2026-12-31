@@ -19,8 +19,6 @@
     text-shadow:0 0 3px var(--paper),0 0 3px var(--paper),0 0 6px var(--paper); will-change:transform; }
   .lab.yr { font-size:13px; margin:-10px 0 0 -18px; width:36px; text-align:center; color:#4a463d; }
   .lab.yr.edge { color:var(--ink); }
-  .lab.seq { translate:-50% -50%; min-width:18px; height:18px; padding:0 4px; box-sizing:border-box; border-radius:9px; background:#1b1f27; color:#fff; font-size:11px; font-weight:700; line-height:18px; text-align:center; box-shadow:0 0 0 2px #fff; z-index:2; }
-  .lab.seq.me { background:#fff; color:#1b1f27; box-shadow:0 0 0 2px #1b1f27; }
   .lab.pd { font-size:14px; font-weight:700; color:#3d382f; translate:-50% -50%; white-space:nowrap; text-shadow:0 0 3px var(--paper),0 0 3px var(--paper),0 0 2px var(--paper); }
   .lab.pd small { display:none; font-weight:400; color:#6b6457; margin-left:3px; }
   .lab.pd.full small { display:inline; }
@@ -52,7 +50,21 @@
   #side ol button[aria-current] i.seq { background:#fff; color:#1b1f27; box-shadow:inset 0 0 0 2px #1b1f27; }
   .deck-tip { background:var(--ink) !important; color:#fff !important; font:13px "Noto Sans SC",sans-serif !important; padding:4px 8px !important; border-radius:5px; }
   #msg { position:fixed; z-index:5; top:50%; left:50%; transform:translate(-50%,-50%); background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 18px; }
+  /* 图例：左边一列，区域（色块）和类别（棋子），点一下把这一类全部亮出来 */
+  #legend { position:fixed; z-index:3; top:64px; left:10px; max-height:calc(100vh - 74px); width:168px; overflow:auto; background:var(--panel);
+    border:1px solid var(--line); border-radius:10px; padding:8px 8px 10px; font-size:13px; box-sizing:border-box; }
+  #legend h3 { font-size:12px; color:var(--dim); font-weight:600; margin:6px 4px 3px; }
+  #legend h3 + p { margin:-2px 4px 4px; font-size:11px; color:var(--dim); }
+  #legend button { all:unset; box-sizing:border-box; display:flex; align-items:center; gap:7px; width:100%; padding:2px 5px; border-radius:6px; cursor:pointer; }
+  #legend button:hover { background:#efe8d6; }
+  #legend button[aria-pressed="true"] { background:#1b1f27; color:#fff; }
+  #legend button:focus-visible { outline:2px solid #3d4a5c; }
+  #legend i { width:14px; height:14px; border-radius:3px; flex:none; box-shadow:inset 0 0 0 1px #0003; }
+  #legend img { width:30px; height:30px; flex:none; margin:-3px 0; }
+  #legend span { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #legend small { color:inherit; opacity:.6; font-variant-numeric:tabular-nums; }
   @media (max-width: 640px) {
+    #legend { display:none; }
     #bar { top:6px; left:6px; right:6px; gap:4px 10px; padding:5px 10px; font-size:13px; max-width:none; }
     #bar h1 { font-size:14px; width:100%; }
     #stat { display:none; }
@@ -74,6 +86,7 @@
   <button id="reset" type="button">复位</button>
   <span id="stat"></span>
 </div>
+<nav id="legend" aria-label="图例"></nav>
 <aside id="side" hidden></aside>
 <div id="msg" hidden></div>
 <script src="vendor/deck.gl-9.4.2.min.js"></script>
