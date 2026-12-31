@@ -1,103 +1,126 @@
 // 布局：事件 → 格子坐标。纯函数，不碰 DOM，Node 里也能跑（tests/layout_test.mjs）。
 // 引擎不认识任何世纪：年份范围、区域、事件组都从内容包（pack.json）里来。
 //
-// 格子：平顶六边形，奇数列下移半格（odd-q）。一列 = 一年，外接圆半径 R = 1。
-//   列 c 的中心 x = 1.5·c；第 r 行的中心 y = -(√3·r + (c%2)·√3/2)，向下为负。
-// 每列从上到下依次排各区域（顺序 = pack.regions 的顺序），区域之间不留空。
-// 区域厚度按"区域 × 十年"定：这十年里事件最多的那一年的件数，至少 1 格。
+// 椭圆跑道环：时间是一条首尾相接的跑道（两条直道 + 两个半圆），顺时针走，一年一格路面。
+//   起点在左边中间（竖屏时转 90°，起点在顶上中间），终点回到起点旁边，中间空 GAP 格作为接口。
+// 只画有东西的格子：路面是年份刻度；事件从那一年的路面往环外叠，没有就是没有。
+// 格子是六边形蜂窝"掰弯"：沿跑道第 c 列在路程 1.5·(c+1) 处，第 r 格离跑道中线 √3·r + (c%2)·√3/2，
+//   每格转到跑道的切线方向。直道上就是标准的平顶六边形网格（odd-q）。
+// 同一年里先按区域（pack.regions 的顺序）排，同区域挨在一起；区域内按事件组、月份。
 
 export const R = 1;
 export const S3 = Math.sqrt(3);
 export const HEX_SCALE = 0.97; // 画的时候缩一点，留出描边的细缝
+export const GAP = 2;          // 首尾接口空出的列数
+export const STEP = 1.5;       // 相邻两列（两年）沿跑道的距离
 
 export const decadeOf = year => Math.floor(year / 10) * 10;
-export const colX = c => 1.5 * c * R;
-export const cellY = (c, r) => -(S3 * r + (c % 2) * S3 / 2) * R;
 
-// 六边形顶点（平顶），给 PolygonLayer 用
-export function hexPolygon(x, y, scale = HEX_SCALE) {
+// 六边形顶点（平顶，再转 rot 弧度），给 PolygonLayer 用。第 1、2 个顶点之间是朝环外的那条边
+export function hexPolygon(x, y, scale = HEX_SCALE, rot = 0) {
   const pts = [];
   for (let i = 0; i < 6; i++) {
-    const a = Math.PI / 3 * i;
+    const a = Math.PI / 3 * i + rot;
     pts.push([x + scale * R * Math.cos(a), y + scale * R * Math.sin(a)]);
   }
   return pts;
 }
 
-// 同一格列内的排序：先按事件组（pack.groups 的顺序，同组挨在一起），组内按月份；没有组的排最后
+// 跑道中线：周长 P，直道长 S，半圆半径 rr。返回路程 s 处的位置、切线、朝外法线
+export function track(ncol) {
+  const P = STEP * (ncol + GAP), S = 0.2 * P, rr = (P - 2 * S) / (2 * Math.PI);
+  const q = Math.PI * rr / 2;                     // 四分之一圆的长度
+  const arc = (cx, th) => ({ x: cx + rr * Math.cos(th), y: rr * Math.sin(th), nx: Math.cos(th), ny: Math.sin(th), tx: Math.sin(th), ty: -Math.cos(th) });
+  function at(s) {
+    s = ((s % P) + P) % P;
+    if (s < q) return arc(-S / 2, Math.PI - s / rr);                                     // 左上四分之一圆
+    if ((s -= q) < S) return { x: -S / 2 + s, y: rr, nx: 0, ny: 1, tx: 1, ty: 0 };     // 上直道，往右
+    if ((s -= S) < 2 * q) return arc(S / 2, Math.PI / 2 - s / rr);                        // 右半圆
+    if ((s -= 2 * q) < S) return { x: S / 2 - s, y: -rr, nx: 0, ny: -1, tx: -1, ty: 0 }; // 下直道，往左
+    s -= S; return arc(-S / 2, -Math.PI / 2 - s / rr);                                   // 左下四分之一圆
+  }
+  return { P, S, rr, at };
+}
+
+// 同一年里的排序：区域 → 事件组（同组挨在一起）→ 月份
 function sorter(pack) {
+  const ri = new Map(pack.regions.map((r, i) => [r.id, i]));
   const gi = new Map((pack.groups || []).map((g, i) => [g.id, i]));
   const g = e => (e.group != null && gi.has(e.group) ? gi.get(e.group) : Infinity);
   const m = e => (e.month == null ? 13 : e.month);
-  return (a, b) => (g(a) - g(b)) || (m(a) - m(b)) || String(a.id).localeCompare(String(b.id));
+  return (a, b) => (ri.get(a.region) - ri.get(b.region)) || (g(a) - g(b)) || (m(a) - m(b)) || String(a.id).localeCompare(String(b.id));
 }
 
-export function layout(pack, events) {
+export function layout(pack, events, { portrait = false } = {}) {
   const [y0, y1] = pack.range;
   const ncol = y1 - y0 + 1;
-  const regions = pack.regions.map(r => r.id);
-  const rIndex = new Map(regions.map((id, i) => [id, i]));
+  const regionOK = new Set(pack.regions.map(r => r.id));
+  const T = track(ncol);
 
-  // 按"区域|年份"分桶
   const by = new Map();
   for (const e of events) {
-    if (!rIndex.has(e.region) || e.year < y0 || e.year > y1) throw new Error(`事件 ${e.id} 超出本包的区域或年份范围`);
-    const k = e.region + '|' + e.year;
-    if (!by.has(k)) by.set(k, []);
-    by.get(k).push(e);
+    if (!regionOK.has(e.region) || e.year < y0 || e.year > y1) throw new Error(`事件 ${e.id} 超出本包的区域或年份范围`);
+    if (!by.has(e.year)) by.set(e.year, []);
+    by.get(e.year).push(e);
   }
   const sort = sorter(pack);
   for (const list of by.values()) list.sort(sort);
 
-  // 区域厚度：区域 × 十年
-  const thick = new Map();
-  for (const id of regions) {
-    for (let d = decadeOf(y0); d <= decadeOf(y1); d += 10) {
-      let m = 0;
-      for (let y = Math.max(d, y0); y <= Math.min(d + 9, y1); y++) m = Math.max(m, (by.get(id + '|' + y) || []).length);
-      thick.set(id + '|' + d, Math.max(1, m));
-    }
-  }
-  const thickness = (region, year) => thick.get(region + '|' + decadeOf(year));
+  // 竖屏：整个环转 -90°，起点从左边中间转到顶上中间，仍是顺时针
+  const turn = portrait ? ([x, y]) => [y, -x] : p => p;
 
-  const cells = [];
-  const byEvent = new Map();
-  const start = new Map(); // "区域|列" → 该区域在这一列的第一行
-  let maxRows = 0;
+  // 第 c 列第 r 格（r = 0 是路面）的位置。r 超过这一摞也能算，以后放思想家、问题零件用
+  function slot(c, r) {
+    const p = T.at(STEP * (c + 1)), off = S3 * R * r + (c % 2) * S3 / 2;
+    const [x, y] = turn([p.x + p.nx * off, p.y + p.ny * off]);
+    const [nx, ny] = turn([p.nx, p.ny]), [tx, ty] = turn([p.tx, p.ty]);
+    return { c, r, x, y, nx, ny, tx, ty, rot: Math.atan2(ty, tx) };
+  }
+
+  const cells = [], byEvent = new Map(), stacks = [];
+  let maxStack = 0;
   for (let c = 0; c < ncol; c++) {
-    const year = y0 + c;
-    let r = 0;
-    for (const id of regions) {
-      const n = thickness(id, year), ev = by.get(id + '|' + year) || [];
-      start.set(id + '|' + c, r);
-      for (let k = 0; k < n; k++, r++) {
-        const cell = { c, r, k, year, region: id, ri: rIndex.get(id), x: colX(c), y: cellY(c, r), event: ev[k] || null };
-        cells.push(cell);
-        if (cell.event) byEvent.set(cell.event.id, cell);
-      }
+    const year = y0 + c, ev = by.get(year) || [];
+    const road = { ...slot(c, 0), year, road: true, event: null, region: null };
+    cells.push(road);
+    const col = [road];
+    ev.forEach((e, k) => {
+      const cell = { ...slot(c, k + 1), year, road: false, event: e, region: e.region };
+      cells.push(cell); col.push(cell); byEvent.set(e.id, cell);
+    });
+    stacks.push(col);
+    maxStack = Math.max(maxStack, ev.length);
+  }
+
+  // 区域簇：同一年、同一区域、连着的几格。区域名放在旁边：优先放在相邻年份同一高度的空位上，
+  // 没有空位就放在这一摞的外端（只有最外面那一簇能放）
+  const clusters = [];
+  for (const col of stacks) {
+    for (let k = 1; k < col.length;) {
+      let j = k;
+      while (j + 1 < col.length && col[j + 1].region === col[k].region) j++;
+      const c = col[k].c, mid = (k + j) / 2;
+      const free = (cc, r) => cc >= 0 && cc < ncol && stacks[cc].length <= r;
+      const spots = [];
+      const rr = Math.round(mid);  // 只取整格高度，半格会擦到相邻的格子
+      for (const cc of [c - 1, c + 1]) if (free(cc, rr)) spots.push(slot(cc, rr));
+      if (j === col.length - 1) spots.push(slot(c, j + 1));
+      clusters.push({ year: col[k].year, region: col[k].region, cells: col.slice(k, j + 1), anchor: slot(c, mid), spots });
+      k = j + 1;
     }
-    maxRows = Math.max(maxRows, r);
   }
 
-  // 任意"区域 × 年份"的格子坐标（k = 该区域内第几格，从 0 起），以后放思想家、问题零件都用它
-  function cellAt(region, year, k = 0) {
-    if (!rIndex.has(region) || year < y0 || year > y1) return null;
-    const c = year - y0, n = thickness(region, year);
-    if (k < 0 || k >= n) return null;
-    const r = start.get(region + '|' + c) + k;
-    return { c, r, x: colX(c), y: cellY(c, r) };
-  }
-
-  // 每个区域在某一列的上下范围（画区域名、边框用）
-  function band(region, year) {
-    const c = year - y0, r0 = start.get(region + '|' + c), n = thickness(region, year);
-    return { c, r0, n, x: colX(c), yTop: cellY(c, r0), yBottom: cellY(c, r0 + n - 1) };
-  }
+  // 只有路面那一格的"摞"也算，年份标签放在路面朝环内一侧
+  const yearMark = c => { const s = slot(c, 0); return { x: s.x - s.nx * 2.4, y: s.y - s.ny * 2.4 }; };
 
   const xs = cells.map(d => d.x), ys = cells.map(d => d.y);
-  const bounds = { minX: Math.min(...xs) - R, maxX: Math.max(...xs) + R, minY: Math.min(...ys) - S3 / 2, maxY: Math.max(...ys) + S3 / 2 };
+  const bounds = { minX: Math.min(...xs) - R, maxX: Math.max(...xs) + R, minY: Math.min(...ys) - R, maxY: Math.max(...ys) + R };
+  const center = turn([0, 0]);
 
-  return { cells, byEvent, maxRows, ncol, y0, y1, thickness, cellAt, band, bounds };
+  // 任意年份第 k 格（k 从 1 起，0 是路面）的坐标
+  const cellAt = (year, k = 1) => (year < y0 || year > y1 || k < 0 ? null : slot(year - y0, k));
+
+  return { cells, byEvent, stacks, clusters, maxStack, ncol, y0, y1, portrait, bounds, center, cellAt, slot, yearMark, track: T };
 }
 
 // 测试数据：可复现的随机事件，用来测容量。种子 7，Park–Miller 随机数；
