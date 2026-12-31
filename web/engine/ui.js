@@ -98,13 +98,14 @@ async function main() {
       // 时期名：全景只写名字，放大后再跟上起止年份
       for (const l of pds) {
         l.el.classList.toggle('full', full);
-        const r = l.el.getBoundingClientRect(), hw = (r.width || 80) / 2 + 2, hh = (r.height || 14) / 2;
         let placed = false;
         for (const s of l.spots) {
-          let [x, y] = board.project([s.x, s.y, 0.05]);
-          // 带子在屏幕上竖着走（环的左右两侧）时，名字整个挪到带子靠环内的一边，免得横着压到路面
+          const [x, y] = board.project([s.x, s.y, 0.05]);
+          // 带子在屏幕上竖着走（竖屏时环的左右两侧）就竖排，名字才放得进带子里
           const [ex, ey] = board.project([s.x + s.nx, s.y + s.ny, 0.05]);
-          if (Math.abs(ex - x) > Math.abs(ey - y)) x -= Math.sign(ex - x) * (hw - 4);
+          l.el.classList.toggle('v', L.portrait && Math.abs(ex - x) > Math.abs(ey - y));
+          l.el.style.display = '';
+          const r = l.el.getBoundingClientRect(), hw = r.width / 2 + 2, hh = r.height / 2 + 2;
           const a = [x - hw, y - hh, x + hw, y + hh];
           if (!onScreen(x, y) || hit(a)) continue;
           take(a); put(l.el, x, y); placed = true; break;
