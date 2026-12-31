@@ -44,7 +44,7 @@ async function main() {
   // 年份：每十年一个，写在路面朝环内一侧（环内是空的，不会和格子挤）；首尾两年也标出来。
   // 区域名：写在每一簇格子旁边的空位上；全景用单字简称，放大到能看见模型时用全名；放不下就不显示（规则四）。
   let sel = null;
-  let years = [], regs = [], pds = [], nos = [];
+  let years = [], regs = [], pds = [];
   const regionOf = new Map(pack.regions.map(r => [r.id, r]));
   const ink = r => `rgb(${darken(darken(regionBase(r))).join(',')})`;
   function buildLabels() {
@@ -58,15 +58,11 @@ async function main() {
     // 时期名写在带子中间；起止年份小一号跟在后面，超出本包范围的一端加箭头
     pds = $('t-periods').checked ? L.periods.map(p => ({ spots: p.spots, name: p.name,
       span: `${p.cutStart ? '← ' : ''}${p.from}–${p.to}${p.cutEnd ? ' →' : ''}` })) : [];
-    // 选中事件组时，每格头上一个编号，和侧栏列表、路线的先后一致
-    nos = sel && sel.group ? board.groupCells(sel.group).map((d, i) => ({ d, n: i + 1, me: d.event.id === sel.eventId })) : [];
-    box.innerHTML = nos.map(l => `<span class="lab seq${l.me ? ' me' : ''}">${l.n}</span>`).join('')
-      + years.map(l => `<span class="lab yr${l.edge ? ' edge' : ''}">${esc(l.text)}</span>`).join('')
+    box.innerHTML = years.map(l => `<span class="lab yr${l.edge ? ' edge' : ''}">${esc(l.text)}</span>`).join('')
       + pds.map(l => `<span class="lab pd">${esc(l.name)}<small>${esc(l.span)}</small></span>`).join('')
       + regs.map(l => `<span class="lab rg" style="color:${ink(l.r)}"></span>`).join('');
     const spans = [...box.querySelectorAll('.lab')];
-    nos.forEach((l, i) => { l.el = spans[i]; });
-    const rest = spans.slice(nos.length);
+    const rest = spans;
     years.forEach((l, i) => { l.el = rest[i]; });
     pds.forEach((l, i) => { l.el = rest[years.length + i]; });
     regs.forEach((l, i) => { l.el = rest[years.length + pds.length + i]; l.text = ''; });
@@ -77,7 +73,7 @@ async function main() {
     if (raf) return;
     raf = requestAnimationFrame(() => {
       raf = 0;
-      const w = innerWidth, h = innerHeight, fs = w <= 640 ? 11 : 12, full = board.modelsVisible();
+      const w = innerWidth, h = innerHeight, fs = w <= 640 ? 11 : 12, full = board.zoomedIn();
       // 屏幕上按 24px 分格记已占的矩形，用来判断两个标签会不会叠在一起
       const G = 24, grid = new Map();
       const cellsOf = (a) => { const out = []; for (let gx = Math.floor(a[0] / G); gx <= Math.floor(a[2] / G); gx++) for (let gy = Math.floor(a[1] / G); gy <= Math.floor(a[3] / G); gy++) out.push(gx + ',' + gy); return out; };
@@ -85,11 +81,6 @@ async function main() {
       const take = a => cellsOf(a).forEach(k => { if (!grid.has(k)) grid.set(k, []); grid.get(k).push(a); });
       const onScreen = (x, y) => x > -40 && x < w + 40 && y > -20 && y < h + 20;
       const put = (el, x, y) => { el.style.display = ''; el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; };
-      // 编号最先放、一定放（同一摞里挨得太近时上下错开一点），其他标签让着它
-      for (const l of nos) {
-        const [x, y] = board.project([l.d.x, l.d.y, board.heightOf(l.d) + 0.1]), a = [x - 10, y - 10, x + 10, y + 10];
-        take(a); put(l.el, x, y);
-      }
       for (const l of years) {
         const [x, y] = board.project(l.p), hw = 18, a = [x - hw, y - 9, x + hw, y + 9];
         if (!onScreen(x, y) || hit(a)) { l.el.style.display = 'none'; continue; }
@@ -176,7 +167,7 @@ async function main() {
 
   build();
   window.__app = { pack, get events() { return current; }, get layout() { return L; }, select: id => select(current.find(x => x.id === id), { fly: false }) };
-  document.body.classList.add('ready');
+  board.artReady.then(() => document.body.classList.add('ready'));  // 棋子底座上好色再算就绪
 }
 
 main().catch(err => {

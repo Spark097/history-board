@@ -79,17 +79,12 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   const lifted = await page.evaluate(g => {
     const L = __app.layout, mates = L.cells.filter(c => c.event && c.event.group === g);
     const others = L.cells.filter(c => c.event && c.event.group !== g);
-    return { n: mates.length, up: mates.every(c => __board.heightOf(c) > 1.2), rest: others.every(c => __board.heightOf(c) < 1.2), items: document.querySelectorAll('#side ol.group li').length };
+    return { n: mates.length, up: mates.every(c => __board.heightOf(c) > 0.5), rest: others.every(c => __board.heightOf(c) < 0.5), items: document.querySelectorAll('#side ol.group li').length };
   }, target.group);
   ok(lifted.up && lifted.rest, '桌面：同组格子没有全部抬高，或别的格子也被抬高了');
   ok(lifted.items === lifted.n, `桌面：侧栏列了 ${lifted.items} 件，同组有 ${lifted.n} 件`);
   console.log(`点了 ${target.id}：同组 ${lifted.n} 格抬起`);
-  // 同组每格一个编号，全都在侧栏以外的画面里（等镜头移完）
   await page.waitForTimeout(900);
-  const nos = await page.$$eval('.lab.seq', els => els.map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom, e.style.display]; }));
-  const sideLeft = await page.$eval('#side', e => e.getBoundingClientRect().left);
-  ok(nos.length === lifted.n, `桌面：同组 ${lifted.n} 格，编号只有 ${nos.length} 个`);
-  ok(nos.every(r => r[4] !== 'none' && r[0] >= 0 && r[2] <= sideLeft && r[1] >= 50 && r[3] <= 800), '桌面：有编号被侧栏挡住或跑出画面');
   await page.screenshot({ path: shots + 'desktop-selected.png' });
   // 点侧栏列表里的另一件事：侧栏换成那件事，相机转过去
   await page.click('#side ol.group li:nth-child(3) button');
@@ -97,7 +92,7 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   const cur = await page.evaluate(() => document.querySelector('#side h2').textContent);
   const third = await page.evaluate(() => document.querySelector('#side ol.group li:nth-child(3) button').getAttribute('aria-current'));
   ok(third === 'true', `桌面：点列表第 3 项后侧栏没有换成那件事（现在是 ${cur}）`);
-  ok(await page.evaluate(() => __board.modelsVisible()), '桌面：点列表项后相机没有放大到能看见模型');
+  ok(await page.evaluate(() => __board.zoomedIn()), '桌面：点列表项后相机没有放大');
   // Esc 取消
   await page.keyboard.press('Escape');
   ok(await page.locator('#side').isHidden(), '桌面：按 Esc 没有取消选择');
@@ -105,7 +100,7 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   await page.mouse.move(target.x, target.y);
   for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, -300); await page.waitForTimeout(150); }
   await page.waitForTimeout(800);
-  ok(await page.evaluate(() => __board.modelsVisible()), '桌面：放大后模型没出现');
+  ok(await page.evaluate(() => __board.zoomedIn()), '桌面：放大后没有到放大档');
   await page.screenshot({ path: shots + 'desktop-zoomed.png' });
   // 测试数据
   await page.click('#t-test');
