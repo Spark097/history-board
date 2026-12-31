@@ -238,10 +238,15 @@ export function discLayout(pack, events, { focus = null, K: fixedK = null } = {}
       const s = secOf.get(e.region), n = nSub(e.region), i = n > 1 ? strands.indexOf(sOf(e)) : 0;
       const rr = R0 + (e.year - y0) * K, b0 = s.a0 + (s.a1 - s.a0) * i / n, b1 = s.a0 + (s.a1 - s.a0) * (i + 1) / n;
       const m = Math.min((b1 - b0) / 2, 0.5 * D / rr), lo = b0 + m, hi = b1 - m, mid = (b0 + b1) / 2, step = D / rr / 4;
-      let th = null;
+      // 在子道里所有不压别人的角度中，挑离已放棋子最远的那个（同样远就挑靠中线的），棋子才摊得开、画得大
+      let th = null, best = -1;
+      const room = (x, y) => { let m = 4 * D; const gx = Math.floor(x / D), gy = Math.floor(y / D); for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) for (const q of grid.get((gx + i) + ',' + (gy + j)) || []) m = Math.min(m, Math.hypot(q.x - x, q.y - y)); return m; };
       for (let k = 0; mid - k * step >= lo - 1e-9 || mid + k * step <= hi + 1e-9; k++) {
-        for (const t of k ? [mid - k * step, mid + k * step] : [mid]) { if (t < lo - 1e-9 || t > hi + 1e-9) continue; const p = pol(rr, t); if (!clash(p.x, p.y)) { th = t; break; } }
-        if (th !== null) break;
+        for (const t of k ? [mid - k * step, mid + k * step] : [mid]) {
+          if (t < lo - 1e-9 || t > hi + 1e-9) continue;
+          const p = pol(rr, t); if (clash(p.x, p.y)) continue;
+          const m = room(p.x, p.y); if (m > best + 1e-6) { best = m; th = t; }
+        }
       }
       if (th === null) { if (focus && e.region !== focus) th = Math.max(lo, Math.min(hi, mid)); else return null; }   // 聚焦时被压窄的扇形允许叠
       const c = at(rr, th); placed.push({ e, th, c });
@@ -322,8 +327,12 @@ export function discLayout(pack, events, { focus = null, K: fixedK = null } = {}
   const linkPath = (itemId, problemId) => {
     const a = where.get(itemId), b = bars.find(x => x.id === problemId) || (where.get(problemId) && { th: where.get(problemId).th, from: where.get(problemId).e.year, to: where.get(problemId).e.year });
     if (!a || !b) return null;
-    const y = a.e.year, rr = R0 + (y - y0) * K, path = arc(rr, a.th, b.th);
-    if (y < b.from || y > b.to) { const ry = R0 + ((y < b.from ? b.from : b.to) - y0) * K, q = pol(ry, b.th); path.push([q.x, q.y]); }
+    const y = a.e.year, rr = R0 + (y - y0) * K, yy = Math.max(b.from, Math.min(b.to, y)), q = pol(R0 + (yy - y0) * K, b.th);
+    // 别国扇形里的东西：直接拉一道直线（沿圈走要绕大半个盘，会被看成年份圈）
+    const qe = where.get(problemId);
+    if (qe && a.e.region !== qe.e.region) return [[a.c.x, a.c.y], [q.x, q.y]];
+    const path = arc(rr, a.th, b.th);
+    if (y !== yy) path.push([q.x, q.y]);
     return path;
   };
   // 跨国的同类问题：两个问题之间，沿较晚那一年的圈连一道弧（不穿过年份路的缺口）
@@ -344,7 +353,10 @@ export function discLayout(pack, events, { focus = null, K: fixedK = null } = {}
       else lines.push([[pol(ry, mid).x, pol(ry, mid).y], ...arc(ry + span, t, t), ...arc(RMAX, t, t)]);
     }
     const lp = pol(ry, mid);
-    history.push({ ...h, lines, at: { x: lp.x, y: lp.y } });
+    // 说明的候选位置：那一年的圈上（扇形中线和两侧）；扇形窄、写不下时，挪到盘的外沿（同一扇形的几条往外一层层排）
+    const w = s.a1 - s.a0, out = RMAX + (split.has(h.region) ? 7 : 5.5);
+    const spots = [[ry, mid], [ry, mid - w / 4], [ry, mid + w / 4], ...[0, 1, 2, 3].flatMap(k => [[out + k * 2.4, mid], [out + k * 2.4, mid - 0.04], [out + k * 2.4, mid + 0.04]])].map(([r2, t]) => { const q = pol(r2, t); return { x: q.x, y: q.y }; });
+    history.push({ ...h, lines, at: { x: lp.x, y: lp.y }, spots });
   }
   const keys = new Set(pack.keyYears || []);
   const rings = [];
