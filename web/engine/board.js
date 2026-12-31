@@ -86,6 +86,17 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
   const lineColor = () => [...INK, [0, 50, 90, 140, 200, 255][lineStep()]];
   const modelsVisible = () => cellPx() >= MODEL_MIN_PX;
 
+  // 时期带：宽带子，同一道里相邻两段一深一浅，名字写在带子里；中性色（颜色只表示区域）
+  function periodLayers() {
+    const on = state.periods, P = data.periods;
+    return [
+      new PolygonLayer({ id: 'periods', data: P, visible: on, getPolygon: d => d.polygon, filled: true, stroked: true,
+        getFillColor: d => (d.k % 2 ? [228, 220, 200, 255] : [150, 136, 108, 255]), getLineColor: [61, 56, 47, 230], getLineWidth: 1.2, lineWidthUnits: 'pixels' }),
+      new PathLayer({ id: 'p-ends', data: P.flatMap(d => d.ends), visible: on, getPath: d => d.map(([x, y]) => [x, y, 0.03]),
+        getColor: [61, 56, 47], getWidth: 2, widthUnits: 'pixels' }),
+    ];
+  }
+
   function layers() {
     const trig = [state.sel];
     return [
@@ -101,11 +112,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
         getColor: [70, 62, 52], getWidth: lineStep() > 2 ? 2 : 1, widthUnits: 'pixels', updateTriggers: { getPath: trig },
       }),
       // 时期带：画在地面上，中性色（颜色只表示区域）
-      new PolygonLayer({
-        id: 'periods', data: data.periods, visible: state.periods, getPolygon: d => d.polygon, filled: true, stroked: true,
-        getFillColor: d => (d.lane % 2 ? [120, 108, 84, 46] : [92, 82, 64, 62]), getLineColor: [92, 82, 64, 210],
-        getLineWidth: 1.2, lineWidthUnits: 'pixels',
-      }),
+      ...periodLayers(),
       // 选中事件组的路线：深色底 + 白色虚线（同 taiwan 项目的铁轨）
       new PathLayer({ id: 'route-bed', data: data.route, getPath: d => d, getColor: [27, 31, 39, 200], getWidth: 7, widthUnits: 'pixels', capRounded: true, jointRounded: true, parameters: { depthCompare: 'always' } }),
       new PathLayer({ id: 'route', data: data.route, getPath: d => d, getColor: [255, 255, 255, 255], getWidth: 3.5, widthUnits: 'pixels',
