@@ -1,0 +1,42 @@
+{
+ "id": "_test",
+ "name": "测试包（引擎没写死世纪）",
+ "range": [
+  1915,
+  1920
+ ],
+ "regions": [
+  {
+   "id": "x",
+   "name": "甲区",
+   "hue": 200,
+   "sat": 0.5,
+   "light": 0.62
+  },
+  {
+   "id": "y",
+   "name": "乙区",
+   "hue": 40,
+   "sat": 0.5,
+   "light": 0.62
+  }
+ ],
+ "kinds": [
+  {
+   "id": "k1",
+   "name": "甲类",
+   "art": "../c19/art/rev.svg"
+  },
+  {
+   "id": "k2",
+   "name": "乙类",
+   "art": "../c19/art/law.svg"
+  }
+ ],
+ "groups": [
+  {
+   "id": "g1",
+   "name": "甲组"
+  }
+ ]
+}
