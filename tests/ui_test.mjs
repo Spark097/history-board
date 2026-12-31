@@ -84,6 +84,12 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   ok(lifted.up && lifted.rest, '桌面：同组格子没有全部抬高，或别的格子也被抬高了');
   ok(lifted.items === lifted.n, `桌面：侧栏列了 ${lifted.items} 件，同组有 ${lifted.n} 件`);
   console.log(`点了 ${target.id}：同组 ${lifted.n} 格抬起`);
+  // 同组每格一个编号，全都在侧栏以外的画面里（等镜头移完）
+  await page.waitForTimeout(900);
+  const nos = await page.$$eval('.lab.seq', els => els.map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom, e.style.display]; }));
+  const sideLeft = await page.$eval('#side', e => e.getBoundingClientRect().left);
+  ok(nos.length === lifted.n, `桌面：同组 ${lifted.n} 格，编号只有 ${nos.length} 个`);
+  ok(nos.every(r => r[4] !== 'none' && r[0] >= 0 && r[2] <= sideLeft && r[1] >= 50 && r[3] <= 800), '桌面：有编号被侧栏挡住或跑出画面');
   await page.screenshot({ path: shots + 'desktop-selected.png' });
   // 点侧栏列表里的另一件事：侧栏换成那件事，相机转过去
   await page.click('#side ol.group li:nth-child(3) button');
