@@ -82,8 +82,12 @@ for (const id of dirs) {
   for (const x of lists.problem || []) {
     const at = `问题 ${x.id}`;
     if (x.to != null && !(Number.isInteger(x.to) && x.to >= x.year)) bad(id, `${at}：to（${x.to}）要是不早于起始年的整数`);
+    if (!x.paths) bad(id, `${at}：没有出路（paths）`);
     if (x.paths) {
       if (!x.plight || !x.outcome) bad(id, `${at}：有出路就要写困境（plight）和后来怎样（outcome）`);
+      // 出路是互相竞争的几种选择：至少 3 条，而且不能全都走通了（至少一条 no 或 part）
+      if (x.paths.length < 3) bad(id, `${at}：出路只有 ${x.paths.length} 条，至少要 3 条`);
+      if (x.paths.every(pa => pa.result === 'yes')) bad(id, `${at}：出路全都"走通了"，至少要有一条 no 或 part`);
       for (const pa of x.paths) {
         if (!pa.name || !['yes', 'part', 'no'].includes(pa.result)) bad(id, `${at}：出路"${pa.name}"缺名字或 result 不是 yes/part/no`);
         for (const r of pa.refs || []) if (!anyIds.has(r)) bad(id, `${at}：出路"${pa.name}"引用的 ${r} 不存在`);

@@ -62,12 +62,25 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   const total = await page.evaluate(() => __app.layout.clusters.length);
   ok(shown >= total * 0.6, `桌面：区域名只显示了 ${shown}/${total} 个`);
   console.log(`桌面首屏：区域名显示 ${shown}/${total} 个`);
+  // 合流 / 分裂的说明全景都写出来（扇形窄的挪到盘外沿）
+  const hsHidden = await page.$$eval('.lab.hs', els => els.filter(e => e.style.display === 'none').map(e => e.textContent));
+  ok(hsHidden.length === 0, `桌面：合流 / 分裂的说明没写出来：${hsHidden.join('、')}`);
+  // 棋子在屏幕上不相叠（密的地方缩小）
+  const pieceHit = await page.evaluate(() => { const B = __board.pieceBoxes(); let n = 0; for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const a = B[i], b = B[j]; if (a[0] + 0.5 < b[2] && a[2] - 0.5 > b[0] && a[1] + 0.5 < b[3] && a[3] - 0.5 > b[1]) n++; } return n; });
+  ok(pieceHit === 0, `桌面：全景有 ${pieceHit} 对棋子相叠`);
   const pdShown = await page.$$eval('.lab.pd', els => els.filter(e => e.style.display !== 'none').length);
   const pdTotal = await page.evaluate(() => __app.layout.periods.length);
   // 地图上的时期名只贴着条子写、不压棋子，写不下就不写；图例里必须列全
   // 时期默认只在顶上的时间轴里（全列出来）；盘上写时期是"显示设置"里的开关
   ok(pdShown === 0, `桌面：默认盘上不写时期名，却写了 ${pdShown} 个`);
   ok(await page.locator('#era button[data-period]').count() === pdTotal, '桌面：时间轴里没有列出全部时期');
+  // 时期按钮：每个都有字，字不被截断（电脑常见宽度都查一遍）
+  for (const vw of [1280, 1100]) {
+    await page.setViewportSize({ width: vw, height: 800 }); await page.waitForTimeout(500);
+    const badEra = await page.$$eval('#era button[data-period]', bs => bs.filter(b => !b.textContent.trim() || b.scrollWidth > b.clientWidth + 1).map(b => b.getAttribute('aria-label') + '「' + b.textContent + '」'));
+    ok(badEra.length === 0, `桌面 ${vw}px：时期按钮空白或被截断：${badEra.join('、')}`);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(600);
   const pdOnPiece = await page.evaluate(() => { const P = __board.pieceBoxes(); return [...document.querySelectorAll('.lab.pd')].filter(e => e.style.display !== 'none').filter(e => { const r = e.getBoundingClientRect(); return P.some(b => r.left + 2 < b[2] && r.right - 2 > b[0] && r.top + 2 < b[3] && r.bottom - 2 > b[1]); }).length; });
   ok(pdOnPiece === 0, `桌面：有 ${pdOnPiece} 个时期名压在棋子上`);
   // 区域名、道名也不压棋子
@@ -151,6 +164,13 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
     ok(card, '桌面：问题卡没有分成困境 / 出路 / 后来怎样');
     const nl = await page.evaluate(() => (__board.selection && __board.selection.links || []).length);
     ok(nl > 0, '桌面：选中问题后没有画出连线');
+    // 事件 → 问题 → 思想：点引出问题的事件、点回应问题的书，也画出带方向的连线
+    for (const pickId of await page.evaluate(id => { const x = __app.events.find(y => y.id === id); const w = __app.events.find(y => (y.answers || []).includes(id)); return [x.from[0], w && w.id].filter(Boolean); }, q)) {
+      await page.evaluate(id => __app.select(id), pickId); await page.waitForTimeout(400);
+      const kinds = await page.evaluate(() => [...new Set((__board.selection.links || []).map(l => l.kind))]);
+      ok(kinds.includes('cause') && kinds.includes('answer'), `桌面：点 ${pickId} 后没有画出 事件 → 问题 → 思想 的连线（有 ${kinds.join('、')}）`);
+    }
+    await page.evaluate(id => __app.select(id), q); await page.waitForTimeout(400);
     await page.waitForTimeout(400);
     await page.screenshot({ path: shots + 'desktop-chain.png' });
     await page.keyboard.press('Escape');

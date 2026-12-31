@@ -157,7 +157,8 @@ async function main() {
           const hw = l.text.length * 6 + 4, hh = 9;
           for (const off of [0, 18, -18, 36, -36]) {
             const [x, y] = push(x1 + v[0] * off, y1 + v[1] * off, u, hw * 2, hh * 2, 6), a = [x - hw, y - hh, x + hw, y + hh];
-            if (!onScreen(x, y) || hit(a) || onPiece(a)) continue;
+            const sideL = document.body.classList.contains('has-side') ? $('side').getBoundingClientRect().left : w;
+            if (!onScreen(x, y) || a[0] < 0 || a[2] > sideL - 4 || hit(a) || onPiece(a)) continue;   // 整个写在侧栏左边
             take(a); put(l.el, x, y); done = true; break;
           }
         }
@@ -165,9 +166,14 @@ async function main() {
       }
       for (const l of hss) {
         if (sel && sel.region !== l.h.region) { l.el.style.display = 'none'; continue; }   // 有选中时，只写选中国家的合流 / 分裂
-        const [x, y] = board.project(l.p), hw = l.text.length * 5.5 + 3, a = [x - hw, y - 8, x + hw, y + 8];
-        if (!onScreen(x, y) || hit(a) || onPiece(a)) { l.el.style.display = 'none'; continue; }
-        take(a); put(l.el, x, y);
+        const hw = l.text.length * 5.5 + 3;
+        let done = false;
+        for (const sp of l.h.spots || [l.h.at]) {
+          const [x, y] = board.project([sp.x, sp.y, 0.05]), a = [x - hw, y - 8, x + hw, y + 8];
+          if (!onScreen(x, y) || hit(a) || onPiece(a)) continue;
+          take(a); put(l.el, x, y); done = true; break;
+        }
+        if (!done) l.el.style.display = 'none';
       }
       for (const l of regs) {
         // 有高亮时，没有亮着的格子的那一簇区域名变淡（不隐藏：淡掉的扇形也要认得出是哪国）
@@ -226,11 +232,28 @@ async function main() {
       + lanes.map(l => `<div class="row">` + pers.filter(q => (q.lane ?? 0) === l).map(q => `<button data-period="${esc(q.id)}" aria-pressed="${on2(q.id)}" title="${esc(q.name)} ${q.from}–${q.to}" aria-label="${esc(q.name)}" style="left:${x(Math.max(q.from, L.y0))};width:calc(${x(Math.min(q.to, L.y1))} - ${x(Math.max(q.from, L.y0))})">${esc(label(q))}</button>`).join('') + `</div>`).join('')
       + `</div><div class="ticks">` + [L.y0, ...ticks.filter(y => y - L.y0 > 8 && L.y1 - y > 8), L.y1].map(y => `<i style="left:${x(y)}">${y}</i>`).join('') + `</div>`;
     function on2(id) { return sel && sel.period === id ? 'true' : 'false'; }
-    // 放不下全名就用缩写（pack 里的 short），再放不下就不写字；悬停（title）看全名，不截断
-    function label(q) {
-      const W = Math.max(200, $('era').clientWidth - 28), w = (Math.min(q.to, L.y1) - Math.max(q.from, L.y0)) / (L.y1 - L.y0) * W;
-      const fits = t => t.length * 12 + 8 <= w;
-      return fits(q.name) ? q.name : q.short && fits(q.short) ? q.short : '';
+    function label(q) { return q.name; }
+    fitEra();
+
+  }
+  // 时期按钮的字：先写全名，量一下放不下就换缩写（pack 里的 short）；还放不下就往同一行左右的空隙里伸；
+  // 再不行才把字号缩到 10px。字不截断、不留空白；悬停（title）看全名
+  function fitEra() {
+    for (const row of $('era').querySelectorAll('.row')) {
+      const rw = row.clientWidth, bs = [...row.querySelectorAll('button')];
+      if (!rw) continue;
+      const box = bs.map(b => ({ b, l: b.offsetLeft, w: b.offsetWidth, q: pack.periods.find(x => x.id === b.dataset.period) }));
+      box.forEach((x, k) => {
+        const over = () => x.b.scrollWidth > x.b.clientWidth + 1;
+        if (!over()) return;
+        if (x.q.short) { x.b.textContent = x.q.short; if (!over()) return; }
+        const need = x.b.scrollWidth + 10 - x.w;
+        const leftFree = x.l - (k ? box[k - 1].l + box[k - 1].w : 0), rightFree = (k + 1 < box.length ? box[k + 1].l : rw) - (x.l + x.w);
+        const r = Math.max(0, Math.min(rightFree - 2, need)), l = Math.max(0, Math.min(leftFree - 2, need - r));
+        x.l -= l; x.w += l + r;
+        x.b.style.left = x.l + 'px'; x.b.style.width = x.w + 'px';
+        if (over()) x.b.style.fontSize = '10px';
+      });
     }
   }
   // 图例选中：只换高亮，不动镜头、不开侧栏
@@ -271,22 +294,36 @@ async function main() {
   // 以及别国的同类问题（theme 相同）
   const refsOf = q => [...(q.from || []), ...(q.paths || []).flatMap(p => p.refs || []), ...(q.outcomeRefs || []), ...answersOf(q).map(x => x.id)];
   const themeMates = q => (q.theme ? current.filter(x => x.theme === q.theme && x.id !== q.id) : []);
+  // 点问题：它和整条链；点书：它回应的问题和引出问题的事；点引出过问题的事件：它引出的问题和回应这些问题的书
   function chainOf(e) {
     if (e.from) return [...new Set([e.id, ...refsOf(e), ...themeMates(e).map(x => x.id)])].map(byId).filter(Boolean);
-    if (e.answers) { const qs = e.answers.map(byId).filter(Boolean); return [e, ...qs, ...qs.flatMap(q => (q.from || []).map(byId))].filter(Boolean); }
+    if (e.answers) { const qs = e.answers.map(byId).filter(Boolean); return [...new Set([e, ...qs, ...qs.flatMap(q => (q.from || []).map(byId))])].filter(Boolean); }
+    const qs = problemsFrom(e);
+    if (qs.length) return [...new Set([e, ...qs, ...qs.flatMap(answersOf)])];
     return null;
   }
-  // 选中问题时画的连线：相关的事和书连到问题那一道上；同类问题之间连一道弧
+  // 连线带方向：事件 → 问题 → 思想。引出问题的事（from）箭头指向问题；出路里的事和书、回应它的书，箭头从问题指出去
+  const D_ARROW = () => 1.6 * (L.K ? Math.max(1, L.K / 0.4) : 1);   // 箭头长度（世界坐标），盘越大箭头跟着大
+  function arrowize(path, reverse, kind) {
+    const pts = reverse ? path.slice().reverse() : path.slice();
+    // 末端让出棋子的位置，箭头才不被棋子挡住
+    let trim = 1.2;
+    while (pts.length > 2 && trim > 0) { const [a, b] = [pts[pts.length - 2], pts[pts.length - 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > trim) { pts[pts.length - 1] = [b[0] + (a[0] - b[0]) * trim / l, b[1] + (a[1] - b[1]) * trim / l]; trim = 0; } else { pts.pop(); trim -= l; } }
+    const [a, b] = [pts[pts.length - 2], pts[pts.length - 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], v = [-u[1], u[0]];
+    const head = [[b[0] - u[0] * D_ARROW() + v[0] * D_ARROW() * 0.6, b[1] - u[1] * D_ARROW() + v[1] * D_ARROW() * 0.6], b, [b[0] - u[0] * D_ARROW() - v[0] * D_ARROW() * 0.6, b[1] - u[1] * D_ARROW() - v[1] * D_ARROW() * 0.6]];
+    return [{ path: pts, kind }, { path: head, kind, head: true }];
+  }
   function linksOf(e) {
-    const qs = e.from ? [e] : e.answers ? e.answers.map(byId).filter(Boolean) : [];
-    const out = [];
-    for (const q of qs) {
-      for (const id of new Set(e.from ? refsOf(q) : [e.id])) { const path = L.linkPath && L.linkPath(id, q.id); if (path) out.push({ path }); }
-      if (e.from) for (const m of themeMates(q)) { const path = L.themePath && L.themePath(q.id, m.id); if (path) out.push({ path, theme: true }); }
-    }
+    const out = [], seen = new Set();
+    const add = (itemId, q, kind) => { const k = itemId + '>' + q.id; if (seen.has(k)) return; seen.add(k); const path = L.linkPath && L.linkPath(itemId, q.id); if (path) out.push(...arrowize(path, kind !== 'cause', kind)); };
+    const whole = q => { (q.from || []).forEach(id => add(id, q, 'cause')); (q.paths || []).flatMap(p => p.refs || []).forEach(id => { if (!(q.from || []).includes(id)) add(id, q, 'path'); }); (q.outcomeRefs || []).forEach(id => add(id, q, 'path')); answersOf(q).forEach(w => add(w.id, q, 'answer')); };
+    if (e.from) {
+      whole(e);
+      for (const m of themeMates(e)) { const path = L.themePath && L.themePath(e.id, m.id); if (path) out.push({ path, kind: 'theme' }); }
+    } else if (e.answers) e.answers.map(byId).filter(Boolean).forEach(q => { (q.from || []).forEach(id => add(id, q, 'cause')); add(e.id, q, 'answer'); });
+    else problemsFrom(e).forEach(q => { add(e.id, q, 'cause'); answersOf(q).forEach(w => add(w.id, q, 'answer')); });
     return out;
   }
-
   const strandName = new Map((pack.strands || []).map(s => [s.id, s.name]));
   const SN = (pack.strands || []).map(s => s.name);   // 道名（如 事件 / 问题 / 思想），侧栏标题用
   const itemBtn = (x, cur) => `<li><button data-id="${esc(x.id)}"${x.id === cur ? ' aria-current="true"' : ''}><b>${x.year}</b> ${esc(x.author ? x.author + x.title : x.title)}<small>${esc(regionName.get(x.region))}</small></button></li>`;
@@ -353,6 +390,7 @@ async function main() {
   const setInsets = () => board.setInsets(innerWidth > 640 ? { left: 262, top: 120, right: document.body.classList.contains('has-side') ? 350 : 8 } : { left: 8, top: 92, right: 8 });
   setInsets();
   addEventListener('resize', setInsets);
+  addEventListener('resize', () => fitEra && renderLegend());   // 时间轴宽度变了，重新量字
   build();
   window.__app = { pack, get events() { return current; }, get layout() { return L; }, select: id => select(current.find(x => x.id === id), { fly: false }) };
   board.artReady.then(() => document.body.classList.add('ready'));  // 棋子底座上好色再算就绪
