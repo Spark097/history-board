@@ -105,6 +105,8 @@ async function main() {
         if (!placed) l.el.style.display = 'none';
       }
       for (const l of regs) {
+        // 有高亮时，没有亮着的格子的那一簇不写区域名
+        if (sel && !l.k.cells.some(c => board.lit(c))) { l.el.style.display = 'none'; continue; }
         const text = full ? l.r.name : (l.r.short || l.r.name);
         if (text !== l.text) { l.el.textContent = text; l.text = text; }
         const hw = (text.length * fs) / 2 + 2, hh = fs / 2 + 2;
