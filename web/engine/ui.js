@@ -39,7 +39,7 @@ async function main() {
     L = layout(pack, current, { portrait: portrait(), mode: new URLSearchParams(location.search).get('layout') || 'disc' });
     board.setLayout(L);
     buildLabels();
-    $('stat').textContent = `${current.length} 件 · 最高一摞 ${L.maxStack} 件`;
+    $('stat').textContent = `${L.y0}–${L.y1} · ${pack.regions.filter(r => current.some(e => e.region === r.id)).length} 个区域 · ${current.length} 件`;
     renderLegend();
   }
 
@@ -167,14 +167,34 @@ async function main() {
       + regs.map(({ r, c }) => `<button data-region="${esc(r.id)}" aria-pressed="${on('region', r.id)}"><i style="background:rgb(${darken(regionBase(r)).join(',')})"></i><span>${esc(r.name)}</span><small>${c}</small></button>`).join('')
       + `<h3>类别</h3><p>棋子形状 = 哪一类事</p>`
       + kinds.map(({ k, c }) => `<button data-kind="${esc(k.id)}" aria-pressed="${on('kind', k.id)}"><img src="${esc(base + k.art)}" alt=""><span>${esc(k.name)}</span><small>${c}</small></button>`).join('')
-      + (pers.length ? `<h3>时期</h3><p>点一下看这段时间的全部</p>` + pers.map(p => `<button data-period="${esc(p.id)}" aria-pressed="${on('period', p.id)}"><span>${esc(p.name)}</span><small>${p.from}–${p.to}</small></button>`).join('') : '');
-    ui.legend.querySelectorAll('button').forEach(b => {
+      ;
+    ui.legend.innerHTML = ui.legend.innerHTML.replace('<h3>类别</h3>', '</div><h3>类别</h3>').replace('<p>颜色 = 发生地</p>', '<p>颜色 = 发生地</p><div class="grid">');
+    renderEra(pers);
+    [...ui.legend.querySelectorAll('button'), ...$('era').querySelectorAll('button')].forEach(b => {
       b.onclick = () => {
         if (b.dataset.period) { const p = pack.periods.find(x => x.id === b.dataset.period); pick(sel && sel.period === p.id ? null : { period: p.id, from: p.from, to: p.to, end: p.to >= L.y1 }); return; }
         const key = b.dataset.region ? 'region' : 'kind', id = b.dataset[key];
         pick(sel && sel[key] === id ? null : { [key]: id });
       };
     });
+  }
+  // 时间轴：时期按 lane 一行一行排开，宽度按年份；点一段 = 亮出这段时间。上面一行写"现在看的是什么"
+  function renderEra(pers) {
+    const x = y => ((y - L.y0) / (L.y1 - L.y0) * 100).toFixed(2) + '%';
+    const lanes = [...new Set(pers.map(p => p.lane ?? 0))].sort();
+    const p = sel && sel.period ? pack.periods.find(q => q.id === sel.period) : null;
+    const e = sel && sel.eventId ? current.find(q => q.id === sel.eventId) : null;
+    const reg = sel && sel.region ? pack.regions.find(r => r.id === sel.region) : null, kind = sel && sel.kind ? pack.kinds.find(k => k.id === sel.kind) : null;
+    const now = p ? `<span class="when">时期</span><b>${esc(p.name)}</b><span>${p.from}–${p.to}</span>`
+      : e ? `<span class="when">${e.year} 年</span><b>${esc(e.title)}</b>`
+      : reg ? `<span class="when">区域</span><b>${esc(reg.name)}</b><span>${current.filter(q => q.region === reg.id).length} 件</span>`
+      : kind ? `<span class="when">类别</span><b>${esc(kind.name)}</b><span>${current.filter(q => q.kind === kind.id).length} 件</span>`
+      : `<span class="when">全景</span><b>${esc(pack.name)}</b><span>点一段时期，看这段时间各国都发生了什么</span>`;
+    const ticks = []; for (let y = Math.ceil(L.y0 / 25) * 25; y <= L.y1; y += 25) ticks.push(y);
+    $('era').innerHTML = `<div class="now">${now}</div><div class="rows">`
+      + lanes.map(l => `<div class="row">` + pers.filter(q => (q.lane ?? 0) === l).map(q => `<button data-period="${esc(q.id)}" aria-pressed="${on2(q.id)}" title="${esc(q.name)} ${q.from}–${q.to}" style="left:${x(Math.max(q.from, L.y0))};width:calc(${x(Math.min(q.to, L.y1))} - ${x(Math.max(q.from, L.y0))})">${esc(q.name)}</button>`).join('') + `</div>`).join('')
+      + `</div><div class="ticks">` + [L.y0, ...ticks.filter(y => y - L.y0 > 8 && L.y1 - y > 8), L.y1].map(y => `<i style="left:${x(y)}">${y}</i>`).join('') + `</div>`;
+    function on2(id) { return sel && sel.period === id ? 'true' : 'false'; }
   }
   // 图例选中：只换高亮，不动镜头、不开侧栏
   function pick(p) {
@@ -254,7 +274,7 @@ async function main() {
 
   // 告诉引擎界面挡住了哪几条边，"整个环"就摆在剩下的地方
   // 侧栏开着时右边也让出来（圆盘整个挪到侧栏左边）
-  const setInsets = () => board.setInsets(innerWidth > 640 ? { left: 190, top: 62, right: document.body.classList.contains('has-side') ? 350 : 8 } : { left: 8, top: 92, right: 8 });
+  const setInsets = () => board.setInsets(innerWidth > 640 ? { left: 262, top: 120, right: document.body.classList.contains('has-side') ? 350 : 8 } : { left: 8, top: 92, right: 8 });
   setInsets();
   addEventListener('resize', setInsets);
   build();
