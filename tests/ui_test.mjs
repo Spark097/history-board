@@ -65,21 +65,22 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   const pdShown = await page.$$eval('.lab.pd', els => els.filter(e => e.style.display !== 'none').length);
   const pdTotal = await page.evaluate(() => __app.layout.periods.length);
   // 地图上的时期名只贴着条子写、不压棋子，写不下就不写；图例里必须列全
-  ok(pdTotal > 0 && pdShown >= 3, `桌面：地图上时期名只显示了 ${pdShown}/${pdTotal} 个`);
-  ok(await page.locator('#legend button[data-period]').count() === pdTotal, '桌面：图例里没有列出全部时期');
+  // 时期默认只在顶上的时间轴里（全列出来）；盘上写时期是"显示设置"里的开关
+  ok(pdShown === 0, `桌面：默认盘上不写时期名，却写了 ${pdShown} 个`);
+  ok(await page.locator('#era button[data-period]').count() === pdTotal, '桌面：时间轴里没有列出全部时期');
   const pdOnPiece = await page.evaluate(() => { const P = __board.pieceBoxes(); return [...document.querySelectorAll('.lab.pd')].filter(e => e.style.display !== 'none').filter(e => { const r = e.getBoundingClientRect(); return P.some(b => r.left + 2 < b[2] && r.right - 2 > b[0] && r.top + 2 < b[3] && r.bottom - 2 > b[1]); }).length; });
   ok(pdOnPiece === 0, `桌面：有 ${pdOnPiece} 个时期名压在棋子上`);
   // 区域名、道名也不压棋子
   const labOnPiece = await page.evaluate(() => { const P = __board.pieceBoxes(); return [...document.querySelectorAll('.lab.rg, .lab.st')].filter(e => e.style.display !== 'none').filter(e => { const r = e.getBoundingClientRect(); return P.some(b => r.left + 2 < b[2] && r.right - 2 > b[0] && r.top + 2 < b[3] && r.bottom - 2 > b[1]); }).map(e => e.textContent); });
   ok(labOnPiece.length === 0, `桌面：区域名或道名压在棋子上：${labOnPiece.join('、')}`);
   // 图例点一个时期：这段年份里的事全部亮起
-  await page.click('#legend button[data-period]');
+  await page.click('#era button[data-period]');
   await page.waitForTimeout(500);
-  const pr = await page.evaluate(() => { const id = document.querySelector('#legend button[data-period]').dataset.period, p = __app.pack.periods.find(x => x.id === id), L = __board.layout; return L.cells.filter(x => x.event).every(x => __board.lit(x) === (x.year >= p.from && (x.year < p.to || (p.to >= L.y1 && x.year === p.to)))); });
+  const pr = await page.evaluate(() => { const id = document.querySelector('#era button[data-period]').dataset.period, p = __app.pack.periods.find(x => x.id === id), L = __board.layout; return L.cells.filter(x => x.event).every(x => __board.lit(x) === (x.year >= p.from && (x.year < p.to || (p.to >= L.y1 && x.year === p.to)))); });
   ok(pr, '桌面：点图例里的时期后，亮起的不是这段年份里的事');
   await page.waitForTimeout(400);
   await page.screenshot({ path: shots + 'desktop-period.png' });
-  await page.click('#legend button[data-period]');
+  await page.click('#era button[data-period]');
   console.log(`桌面首屏：时期名显示 ${pdShown}/${pdTotal} 个`);
 
   // 图例：点一个区域，这个区域的格子全部抬起、其余不抬；再点一下取消；类别同理
@@ -169,7 +170,7 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   await page.screenshot({ path: shots + 'desktop-zoomed.png' });
   // 测试数据
   const n0 = await page.evaluate(() => __app.events.length);
-  await page.click('#t-test');
+  await page.click('#opts summary'); await page.click('#t-test');
   await page.waitForTimeout(800);
   ok(await page.evaluate(() => __app.events.length) === n0 + 1000, '桌面：打开测试数据后没有多出 1000 件');
   await page.click('#reset');

@@ -2,7 +2,10 @@
 import { hexPolygon, R } from './layout.js';
 
 const INK = [27, 31, 39];              // #1b1f27 描边
-const ROAD = [222, 214, 196], ROAD_DECADE = [176, 165, 140];
+// 深色底（学台湾那一版的界面）：底色 #0e1116，路面是中灰，逢十那格亮一点
+const BG = [14, 17, 22];
+const ROAD = [74, 82, 94], ROAD_DECADE = [130, 140, 154];
+const LINE = [200, 206, 216];             // 深底上的细线（分隔线、刻度）
 const H_ROAD = 0.15, H_EVENT = 0.22, H_LIFT = 0.9;   // 事件格压低，棋子站在上面；选中的抬起
 const MODEL_MIN_PX = 18;               // 选中一格时镜头至少放大到格子半径这么多像素
 const MAX_ZOOM = 8;
@@ -42,7 +45,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
   }
   const artReady = Promise.all([...art].map(([k, u]) => fetch(u).then(r => r.text()).then(t => svgText.set(k, t)).catch(() => {})));
 
-  const state = { L: null, sel: null, ticks: true, borders: true, periods: true, view: null, fitZoom: 3, moved: false,
+  const state = { L: null, sel: null, ticks: true, borders: true, periods: false, view: null, fitZoom: 3, moved: false,
     size: [parent.clientWidth || 1, parent.clientHeight || 1] };
   const lighting = new LightingEffect({
     amb: new AmbientLight({ color: [255, 248, 235], intensity: 0.95 }),
@@ -64,7 +67,9 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
   const H_LEVEL = 2.2;
   const heightOf = cell => (cell.road ? H_ROAD : (lit(cell) ? H_LIFT : H_EVENT) + (cell.level || 0) * H_LEVEL);
   // 事件格本身只是淡淡的区域色，颜色主要由棋子底座来说
-  const pale = c => c.map(v => Math.round(v + (255 - v) * 0.55));
+  // 深底上：扇形底色是区域色压暗（混 62% 底色），事件格稍亮一点
+  const pale = c => c.map((v, i) => Math.round(v * 0.62 + BG[i] * 0.38));
+  const deep = c => c.map((v, i) => Math.round(v * 0.38 + BG[i] * 0.62));
   const colorOf = cell => {
     const c = cell.road ? ((cell.year % 10 === 0) ? ROAD_DECADE : ROAD) : pale(colors.get(cell.region));
     return c;
@@ -105,9 +110,9 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     const on = state.periods, P = data.periods;
     return [
       new PolygonLayer({ id: 'periods', data: P, visible: on, getPolygon: d => d.polygon, filled: true, stroked: true,
-        getFillColor: d => (d.k % 2 ? [228, 220, 200, 255] : [150, 136, 108, 255]), getLineColor: [61, 56, 47, 230], getLineWidth: 1.2, lineWidthUnits: 'pixels' }),
+        getFillColor: d => (d.k % 2 ? [150, 160, 174, 255] : [70, 78, 90, 255]), getLineColor: [14, 17, 22, 230], getLineWidth: 1.2, lineWidthUnits: 'pixels' }),
       new PathLayer({ id: 'p-ends', data: P.flatMap(d => d.ends), visible: on, getPath: d => d.map(([x, y]) => [x, y, 0.03]),
-        getColor: [61, 56, 47], getWidth: 2, widthUnits: 'pixels' }),
+        getColor: [...LINE, 200], getWidth: 2, widthUnits: 'pixels' }),
     ];
   }
 
@@ -120,7 +125,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     return [
       // 车道底色：一个区域一圈，淡淡的区域色；图例点了区域时只留那一圈
       new PolygonLayer({ id: 'lanes', data: data.lanes,
-        getPolygon: d => d.polygon, getFillColor: d => [...pale(colors.get(d.region)), state.sel && !(state.sel.region === d.region) ? DIM_LANE : 150], stroked: false, updateTriggers: { getFillColor: trig } }),   // 有高亮时扇形底色一律褪掉（图例点了国家时那一国除外），几种选法淡得一样
+        getPolygon: d => d.polygon, getFillColor: d => [...deep(colors.get(d.region)), state.sel && !(state.sel.region === d.region) ? DIM_LANE : 255], stroked: false, updateTriggers: { getFillColor: trig } }),   // 有高亮时扇形底色一律褪掉（图例点了国家时那一国除外），几种选法淡得一样
       new PolygonLayer({ id: 'hex-dim', data: dimmed(data.cells, d => d), getPolygon: d => d.poly, extruded: false, pickable: true,
         getFillColor: d => [...pale(colors.get(d.region)), DIM_CELL], stroked: false, updateTriggers: { getFillColor: trig } }),
       new PolygonLayer({
@@ -132,23 +137,23 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       new PathLayer({
         id: 'borders', data: shown(data.borders, d => d.cell), visible: state.borders && lineStep() > 0,
         getPath: d => d.path.map(p => [p[0], p[1], heightOf(d.cell) + 0.01]),
-        getColor: [70, 62, 52], getWidth: lineStep() > 2 ? 2 : 1, widthUnits: 'pixels', updateTriggers: { getPath: trig },
+        getColor: [...BG, 200], getWidth: lineStep() > 2 ? 2 : 1, widthUnits: 'pixels', updateTriggers: { getPath: trig },
       }),
       // 子道分隔线（扇形里分了事件 / 问题 / 思想时）
       new PathLayer({ id: 'strand-lines', data: state.L && state.L.strandLines ? (state.sel && state.sel.region ? state.L.strandLines.filter(d => d.region === state.sel.region) : state.L.strandLines) : [],
-        getPath: d => d.path.map(([x, y]) => [x, y, 0.03]), getColor: [61, 56, 47, 110], getWidth: 1.5, widthUnits: 'pixels' }),
+        getPath: d => d.path.map(([x, y]) => [x, y, 0.03]), getColor: [...LINE, 70], getWidth: 1.5, widthUnits: 'pixels' }),
       // 时期带：画在地面上，中性色（颜色只表示区域）
       ...periodLayers(),
       // 圆盘：点开一组时，这组事件所在的年份各画一道圈（按国家、按类别高亮时不画，圈太多）
       new PathLayer({ id: 'year-rings', data: !(state.sel && state.L && state.L.yearRing) ? [] : state.sel.period ? [state.sel.from, state.sel.to].map(y => state.L.yearRing(Math.max(state.L.y0, Math.min(state.L.y1, y)))).filter(Boolean)   // 时期：起止两道圈
-        : state.sel.group ? [...new Set(state.L.cells.filter(c => c.event && lit(c)).map(c => c.year))].map(y => state.L.yearRing(y)).filter(Boolean) : [],
-        getPath: d => d.map(([x, y]) => [x, y, 0.05]), getColor: [27, 31, 39, 160], getWidth: 2.5, widthUnits: 'pixels' }),
-      new PathLayer({ id: 'decades', data: data.decades, visible: state.ticks, getPath: d => d.path, getColor: [70, 62, 52], getWidth: 1.5, widthUnits: 'pixels' }),
+        : (state.sel.group || state.sel.chain) ? [...new Set(state.L.cells.filter(c => c.event && lit(c)).map(c => c.year))].map(y => state.L.yearRing(y)).filter(Boolean) : [],
+        getPath: d => d.map(([x, y]) => [x, y, 0.05]), getColor: [255, 212, 121, 200], getWidth: 2.5, widthUnits: 'pixels' }),   // 金色细圈（红色留给旗子）
+      new PathLayer({ id: 'decades', data: data.decades, visible: state.ticks, getPath: d => d.path, getColor: [...LINE, 160], getWidth: 1.5, widthUnits: 'pixels' }),
       new IconLayer({
         id: 'models-dim', data: dimmed(data.icons || [], d => d.cell), pickable: true, billboard: true, sizeUnits: 'common', sizeMinPixels: 40, sizeMaxPixels: 220,
         parameters: { depthCompare: 'always' },
         getPosition: d => [d.cell.x, d.cell.y, H_ROAD], getIcon: d => ({ url: d.url, id: d.key, width: 256, height: 256, anchorY: 236 }),
-        getSize: 2.2, getColor: [235, 230, 220, DIM_PIECE],   // 略压暗一点，红旗褪成灰粉，不抢眼 updateTriggers: { getIcon: tinted.size },
+        getSize: 2.2, getColor: [235, 230, 220, DIM_PIECE], updateTriggers: { getIcon: tinted.size },   // 略压暗一点，红旗褪成灰粉，不抢眼
       }),
       new IconLayer({
         id: 'models', data: shown(data.icons, d => d.cell), pickable: true, billboard: true, sizeUnits: 'common', sizeMinPixels: 40, sizeMaxPixels: 220,
