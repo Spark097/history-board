@@ -10,7 +10,7 @@ for (const p of index.packs) if (!dirs.includes(p.id)) bad(p.id, 'index.json 列
 
 for (const id of dirs) {
   const pack = JSON.parse(readFileSync(new URL(`${id}/pack.json`, root)));
-  const { events } = JSON.parse(readFileSync(new URL(`${id}/events.json`, root)));
+  const data = JSON.parse(readFileSync(new URL(`${id}/events.json`, root))), { events } = data;
   if (pack.id !== id) bad(id, `pack.json 的 id 是 ${pack.id}，和目录名不一致`);
   const [y0, y1] = pack.range;
   if (!(Number.isInteger(y0) && Number.isInteger(y1) && y0 <= y1)) bad(id, 'range 不对');
@@ -46,10 +46,36 @@ for (const id of dirs) {
     if (!Array.isArray(e.sources)) bad(id, `${at}：sources 应该是数组`);
     if (e.verified === true && !(e.sources || []).some(s => s && s.name)) bad(id, `${at}：标了已核对，但没有出处`);
     if (typeof e.verified !== 'boolean') bad(id, `${at}：verified 应该是 true 或 false`);
-    for (const f of ['problems', 'thinkers']) if (!Array.isArray(e[f])) bad(id, `${at}：缺少 ${f} 字段（本期留空数组）`);
     if (e.verified === false) unverified++;
   }
-  console.log(`[${id}] ${events.length} 条事件，待核对 ${unverified} 条`);
+  // 问题和思想（pack.strands 里除了事件以外的几道）：id 前缀、区域、年份、出处；链条指向的东西要存在
+  const S = (pack.strands || []).filter(s => s.list);
+  const lists = Object.fromEntries(S.map(s => [s.id, data[s.list] || []]));
+  for (const s of S) if (!K.has(s.kind)) bad(id, `道 ${s.id}：棋子类别 ${s.kind} 不在 pack.json 里`);
+  const pre = { problem: /^q_/, work: /^w_/ };
+  const allIds = new Set(events.map(e => e.id));
+  for (const s of S) for (const x of lists[s.id]) {
+    const at = `${s.name} ${x.id}（${x.title}）`;
+    if (allIds.has(x.id)) bad(id, `${at}：id 和别的条目重复`); allIds.add(x.id);
+    if (pre[s.id] && !pre[s.id].test(x.id)) bad(id, `${at}：id 要以 ${pre[s.id].source.slice(1)} 开头`);
+    if (!R.has(x.region)) bad(id, `${at}：区域 ${x.region} 不在 pack.json 里`);
+    if (!Number.isInteger(x.year) || x.year < y0 || x.year > y1) bad(id, `${at}：年份 ${x.year} 超出 ${y0}–${y1}`);
+    if (!x.title) bad(id, `${at}：没有标题`);
+    if (typeof x.verified !== 'boolean' || !Array.isArray(x.sources)) bad(id, `${at}：缺 verified 或 sources`);
+    if (x.verified === true && !x.sources.some(q => q && q.name)) bad(id, `${at}：标了已核对，但没有出处`);
+    if (x.verified === false) unverified++;
+  }
+  const evIds = new Set(events.map(e => e.id)), qIds = new Set((lists.problem || []).map(x => x.id));
+  for (const x of lists.problem || []) {
+    if (!Array.isArray(x.from) || !x.from.length) bad(id, `问题 ${x.id}：from 要列出引出它的事件`);
+    for (const r of x.from || []) if (!evIds.has(r)) bad(id, `问题 ${x.id}：from 里的 ${r} 不是本包的事件`);
+  }
+  for (const x of lists.work || []) {
+    if (!Array.isArray(x.answers) || !x.answers.length) bad(id, `思想 ${x.id}：answers 要列出它回应的问题`);
+    for (const r of x.answers || []) if (!qIds.has(r)) bad(id, `思想 ${x.id}：answers 里的 ${r} 不是本包的问题`);
+  }
+  const nx = S.map(s => `${s.name} ${lists[s.id].length} 条`).join('，');
+  console.log(`[${id}] ${events.length} 条事件${nx ? '，' + nx : ''}，待核对 ${unverified} 条`);
 }
 if (errors.length) { console.error(errors.join('\n')); console.error(`数据检查：${errors.length} 处不通过`); process.exit(1); }
 console.log('数据检查：通过');

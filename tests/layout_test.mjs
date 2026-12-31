@@ -1,7 +1,7 @@
 // 布局检查（纯函数，不开浏览器）。默认的放射盘每个包跑一遍；旧的跑道环（?layout=lanes）横、竖各跑一遍；c19 再加 1000 条测试数据。
 //   node tests/layout_test.mjs
 import { readFileSync, readdirSync } from 'node:fs';
-import { layout, testEvents, S3, R, STEP } from '../web/engine/layout.js';
+import { layout, testEvents, items, S3, R, STEP } from '../web/engine/layout.js';
 const load = (id, f) => JSON.parse(readFileSync(new URL(`../web/packs/${id}/${f}`, import.meta.url)));
 const errors = [];
 const ok = (good, msg) => { if (!good) errors.push(msg); };
@@ -100,6 +100,9 @@ function checkDisc(name, pack, events) {
     ok(near(Math.hypot(d.x, d.y), Math.hypot(road.get(e.year).x, road.get(e.year).y), 1e-6), `${tag}：事件 ${e.id} 不在 ${e.year} 年那一圈上`);
     const s = L.sectors.find(s => s.region === e.region);
     ok(s && inArc(th(d), s.a0, s.a1), `${tag}：事件 ${e.id} 不在 ${e.region} 的扇形里`);
+    // 扇形分了子道：事件、问题、思想各在自己那一份里
+    const n = (pack.strands || []).length, split = events.some(x => x.region === e.region && x.strand && x.strand !== pack.strands[0].id);
+    if (s && split) { const i = pack.strands.findIndex(x => x.id === (e.strand || pack.strands[0].id)), w = (s.a1 - s.a0) / n; ok(inArc(th(d), s.a0 + w * i, s.a0 + w * (i + 1)), `${tag}：${e.id} 不在 ${e.region} 扇形的第 ${i + 1} 条子道里`); }
   }
   const ev = L.cells.filter(d => d.event);
   let minD = Infinity;
@@ -114,7 +117,7 @@ function checkDisc(name, pack, events) {
 }
 
 for (const id of readdirSync(new URL('../web/packs/', import.meta.url), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name)) {
-  const pack = load(id, 'pack.json'), { events } = load(id, 'events.json');
+  const pack = load(id, 'pack.json'), events = items(pack, load(id, 'events.json'));
   checkDisc(id, pack, events);
   if (id === 'c19') checkDisc(id + ' + 测试数据', pack, events.concat(testEvents(pack)));
   for (const portrait of [false, true]) {

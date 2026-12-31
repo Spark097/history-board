@@ -1,5 +1,5 @@
 // 界面：载入内容包、顶部开关、侧栏（手机上是底部抽屉）、HTML 标签层（年份、区域名）。
-import { layout, testEvents } from './layout.js';
+import { layout, testEvents, items } from './layout.js';
 import { createBoard, regionBase, darken } from './board.js';
 
 const $ = id => document.getElementById(id);
@@ -11,7 +11,8 @@ async function main() {
   const want = new URLSearchParams(location.search).get('pack') || index.default || index.packs[0].id;
   if (!/^[\w-]+$/.test(want)) throw new Error('包名不对');
   const base = `packs/${want}/`;
-  const [pack, { events }] = await Promise.all([getJSON(base + 'pack.json'), getJSON(base + 'events.json')]);
+  const [pack, data] = await Promise.all([getJSON(base + 'pack.json'), getJSON(base + 'events.json')]);
+  const events = items(pack, data);   // 事件 + 问题 + 思想，合成一张表
   document.title = `${pack.name} · 历史沙盘`;
   $('title').textContent = pack.name;
 
@@ -28,6 +29,7 @@ async function main() {
 
   const board = createBoard({ parent: $('stage'), pack, packBase: base, onSelect: select, onView: placeLabels });
   window.__board = board;
+  window.__pick = id => select(current.find(x => x.id === id));   // 给截图脚本用
 
   let current = events;
   let L = null;
@@ -45,7 +47,7 @@ async function main() {
   // 年份：每十年一个，写在路面朝环内一侧（环内是空的，不会和格子挤）；首尾两年也标出来。
   // 区域名：写在每一簇格子旁边的空位上；全景用单字简称，放大到能看见模型时用全名；放不下就不显示（规则四）。
   let sel = null;
-  let years = [], regs = [], pds = [];
+  let years = [], regs = [], pds = [], sts = [];
   const regionOf = new Map(pack.regions.map(r => [r.id, r]));
   const ink = r => `rgb(${darken(darken(regionBase(r))).join(',')})`;
   function buildLabels() {
@@ -59,14 +61,18 @@ async function main() {
     // 时期名写在带子中间；起止年份小一号跟在后面，超出本包范围的一端加箭头
     pds = $('t-periods').checked ? L.periods.map(p => ({ spots: p.spots, name: p.name,
       span: `${p.cutStart ? '← ' : ''}${p.from}–${p.to}${p.cutEnd ? ' →' : ''}` })) : [];
+    // 子道名（事件 / 问题 / 思想）写在扇形外沿
+    sts = (L.strandLabels || []).map(t => ({ t, r: regionOf.get(t.region), p: [t.x, t.y, 0.05] }));
     box.innerHTML = years.map(l => `<span class="lab yr${l.edge ? ' edge' : ''}">${esc(l.text)}</span>`).join('')
       + pds.map(l => `<span class="lab pd">${esc(l.name)}<small>${esc(l.span)}</small></span>`).join('')
-      + regs.map(l => `<span class="lab rg" style="color:${ink(l.r)}"></span>`).join('');
+      + regs.map(l => `<span class="lab rg" style="color:${ink(l.r)}"></span>`).join('')
+      + sts.map(l => `<span class="lab st" style="color:${ink(l.r)}">${esc(l.t.name)}</span>`).join('');
     const spans = [...box.querySelectorAll('.lab')];
     const rest = spans;
     years.forEach((l, i) => { l.el = rest[i]; });
     pds.forEach((l, i) => { l.el = rest[years.length + i]; });
     regs.forEach((l, i) => { l.el = rest[years.length + pds.length + i]; l.text = ''; });
+    sts.forEach((l, i) => { l.el = rest[years.length + pds.length + regs.length + i]; });
     placeLabels();
   }
   let raf = 0;
@@ -83,7 +89,7 @@ async function main() {
       const onScreen = (x, y) => x > -40 && x < w + 40 && y > -20 && y < h + 20;
       const put = (el, x, y) => { el.style.display = ''; el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; };
       for (const l of years) {
-        const [x, y] = board.project(l.p), hw = 18, a = [x - hw, y - 9, x + hw, y + 9];
+        const [x, y] = board.project(l.p), hw = 18, a = [x - hw, y - 10.5, x + hw, y + 10.5];   // 年份字高约 20px
         if (!onScreen(x, y) || hit(a)) { l.el.style.display = 'none'; continue; }
         take(a); put(l.el, x, y);
       }
@@ -98,12 +104,20 @@ async function main() {
           l.el.classList.toggle('v', L.portrait && Math.abs(ex - x) > Math.abs(ey - y));
           l.el.style.display = '';
           const r = l.el.getBoundingClientRect(), hw = r.width / 2 + 2, hh = r.height / 2 + 2;
-          const cx = s.left ? x + hw + (s.dx || 0) : x;   // left：位置是标签的左边缘
+          // left：名字贴在条子外侧。盘转过以后外侧可能朝左，就改成右边缘贴着条子
+          const out = ex >= x ? 1 : -1;
+          const cx = s.left ? x + out * (hw + (s.dx || 0)) : x;
           const a = [cx - hw, y - hh, cx + hw, y + hh];
           if (!onScreen(cx, y) || hit(a)) continue;
           take(a); put(l.el, cx, y); placed = true; break;
         }
         if (!placed) l.el.style.display = 'none';
+      }
+      for (const l of sts) {
+        if (sel && sel.region && sel.region !== l.t.region) { l.el.style.display = 'none'; continue; }
+        const [x, y] = board.project(l.p), hw = l.t.name.length * 6 + 3, a = [x - hw, y - 9, x + hw, y + 9];
+        if (!onScreen(x, y) || hit(a)) { l.el.style.display = 'none'; continue; }
+        take(a); put(l.el, x, y);
       }
       for (const l of regs) {
         // 有高亮时，没有亮着的格子的那一簇不写区域名
@@ -150,7 +164,8 @@ async function main() {
   // ---------- 选择与侧栏 ----------
   function select(e, { fly = false } = {}) {
     if (!e) { pick(null); return; }
-    sel = { group: e.group || null, eventId: e.id };
+    const chain = chainOf(e);
+    sel = chain ? { eventId: e.id, chain: new Set(chain.map(x => x.id)) } : { group: e.group || null, eventId: e.id };
     renderLegend();
     board.select(sel);
     renderSide(e);
@@ -160,10 +175,24 @@ async function main() {
     const box = wide ? [ui.legend.getBoundingClientRect().right + 30, 80, r.left - 30, innerHeight - 30] : [20, 100, innerWidth - 20, r.top - 50];
     if (L.mode === 'disc' && !fly) { setInsets(); board.reset(); }                  // 圆盘一屏就是全部：点开一组不放大，看那一圈
     else if (fly) board.flyTo(cell);
+    else if (sel.chain) board.frame([...sel.chain].map(id => L.byEvent.get(id)).filter(Boolean), box);
     else if (e.group) board.frame(board.groupCells(e.group), box);   // 有事件组：整组都放进画面
     else board.showInside(cell, box);
     buildLabels();
   }
+  // 链：问题记"由哪些事引出"(from)，思想记"回应哪些问题"(answers)。点问题或思想时，整条链亮起来
+  const byId = id => current.find(x => x.id === id);
+  const answersOf = q => current.filter(x => (x.answers || []).includes(q.id));
+  const problemsFrom = e => current.filter(x => (x.from || []).includes(e.id));
+  function chainOf(e) {
+    if (e.from) return [e, ...e.from.map(byId), ...answersOf(e)].filter(Boolean);
+    if (e.answers) { const qs = e.answers.map(byId).filter(Boolean); return [e, ...qs, ...qs.flatMap(q => (q.from || []).map(byId))].filter(Boolean); }
+    return null;
+  }
+  const strandName = new Map((pack.strands || []).map(s => [s.id, s.name]));
+  const SN = (pack.strands || []).map(s => s.name);   // 道名（如 事件 / 问题 / 思想），侧栏标题用
+  const itemBtn = (x, cur) => `<li><button data-id="${esc(x.id)}"${x.id === cur ? ' aria-current="true"' : ''}><b>${x.year}</b> ${esc(x.author ? x.author + x.title : x.title)}<small>${esc(regionName.get(x.region))}</small></button></li>`;
+  const listOf = (title, xs, cur) => (xs.length ? `<h3>${esc(title)}</h3><ol class="group chain">${xs.map(x => itemBtn(x, cur)).join('')}</ol>` : '');
   function renderSide(e) {
     const side = $('side');
     if (!e) { side.hidden = true; document.body.classList.remove('has-side'); return; }
@@ -171,11 +200,14 @@ async function main() {
     const when = e.month ? `${e.year} 年 ${e.month} 月` : `${e.year} 年`;
     const src = (e.sources || []).filter(s => s && s.name);
     let h = `<button class="close" aria-label="关闭">×</button>
-      <h2>${esc(e.title)}</h2>
-      <p class="meta">${esc(when)} · ${esc(e.place || '')}${e.place ? ' · ' : ''}${esc(regionName.get(e.region))}${e.kind ? ' · ' + esc(kindName.get(e.kind)) : ''}</p>
+      <h2>${esc(e.author ? e.author + e.title : e.title)}</h2>
+      <p class="meta">${esc(when)} · ${esc(e.place || '')}${e.place ? ' · ' : ''}${esc(regionName.get(e.region))}${e.strand ? ' · ' + esc(strandName.get(e.strand)) : e.kind ? ' · ' + esc(kindName.get(e.kind)) : ''}</p>
       ${e.verified ? '' : '<p class="todo">待核对</p>'}
       <p>${esc(e.text)}</p>
       ${src.length ? `<p class="src">出处：${src.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>` : esc(s.name)).join('；')}</p>` : '<p class="src">出处：暂无</p>'}`;
+    if (e.from) h += listOf(`由这些${SN[0]}引出`, e.from.map(byId).filter(Boolean)) + listOf(`回应它的${SN[2]}`, answersOf(e));
+    else if (e.answers) { const qs = e.answers.map(byId).filter(Boolean); h += listOf(`回应的${SN[1]}`, qs) + listOf(`${SN[1]}由这些${SN[0]}引出`, qs.flatMap(q => (q.from || []).map(byId)).filter(Boolean)); }
+    else if (problemsFrom(e).length) h += listOf(`引出的${SN[1]}`, problemsFrom(e));
     if (e.group) {
       const mates = board.groupCells(e.group).map(d => d.event);
       h += `<h3>${esc(groupName.get(e.group))} · ${mates.length} 件</h3><ol class="group">${mates.map((x, i) =>
@@ -183,7 +215,7 @@ async function main() {
     }
     side.innerHTML = h;
     side.querySelector('.close').onclick = () => select(null);
-    side.querySelectorAll('.group button').forEach(b => { b.onclick = () => select(current.find(x => x.id === b.dataset.id), { fly: true }); });
+    side.querySelectorAll('.group button').forEach(b => { b.onclick = () => select(current.find(x => x.id === b.dataset.id), { fly: L.mode !== 'disc' }); });
     side.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
   }
 
@@ -192,7 +224,9 @@ async function main() {
   $('t-borders').onchange = ev => board.toggle('borders', ev.target.checked);
   $('t-periods').onchange = ev => { board.toggle('periods', ev.target.checked); buildLabels(); };
   $('t-test').onchange = () => { build(); if (sel && sel.eventId && !L.byEvent.has(sel.eventId)) select(null); };
-  $('reset').onclick = () => board.reset();
+  $('reset').onclick = () => board.resetAll();
+  $('rot-l').onclick = () => board.rotate(-45);
+  $('rot-r').onclick = () => board.rotate(45);
   let wasPortrait = portrait();
   addEventListener('resize', () => { if (portrait() !== wasPortrait) { wasPortrait = portrait(); build(); } else placeLabels(); });
 

@@ -113,10 +113,26 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   const cur = await page.evaluate(() => document.querySelector('#side h2').textContent);
   const third = await page.evaluate(() => document.querySelector('#side ol.group li:nth-child(3) button').getAttribute('aria-current'));
   ok(third === 'true', `桌面：点列表第 3 项后侧栏没有换成那件事（现在是 ${cur}）`);
-  ok(await page.evaluate(() => __board.zoomedIn()), '桌面：点列表项后相机没有放大');
+  // 放射盘一屏就是全部：点列表项不放大（旧跑道环才放大）
   // Esc 取消
   await page.keyboard.press('Escape');
   ok(await page.locator('#side').isHidden(), '桌面：按 Esc 没有取消选择');
+  // 链：点一个问题，它、引出它的事、回应它的思想一起亮；侧栏列出这几样
+  const q = await page.evaluate(() => (__app.events.find(x => x.from && x.from.length) || {}).id);
+  if (q) {
+    await page.evaluate(id => __app.select(id), q);
+    await page.waitForTimeout(600);
+    const want = await page.evaluate(id => { const e = __app.events, x = e.find(y => y.id === id); return 1 + x.from.length + e.filter(y => (y.answers || []).includes(id)).length; }, q);
+    const got = await page.evaluate(() => __board.layout.cells.filter(c => c.event && __board.lit(c)).length);
+    ok(got === want, `桌面：点问题 ${q} 后亮起 ${got} 格，应该 ${want} 格`);
+    ok(await page.locator('#side ol.chain li').count() === want - 1, '桌面：问题的侧栏没有列出整条链');
+    await page.keyboard.press('Escape');
+  }
+  // 旋转按钮：转 45°，复位转回来
+  await page.click('#rot-r'); await page.waitForTimeout(800);
+  ok(Math.abs(await page.evaluate(() => __board.view.rotationOrbit) - 45) < 1, '桌面：点 ↻ 后没有转 45°');
+  await page.click('#reset'); await page.waitForTimeout(800);
+  ok(Math.abs(await page.evaluate(() => __board.view.rotationOrbit)) < 1, '桌面：复位后方向没有转回来');
   // 放大到能看见模型
   await page.mouse.move(target.x, target.y);
   for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, -300); await page.waitForTimeout(150); }
@@ -124,9 +140,10 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   ok(await page.evaluate(() => __board.zoomedIn()), '桌面：放大后没有到放大档');
   await page.screenshot({ path: shots + 'desktop-zoomed.png' });
   // 测试数据
+  const n0 = await page.evaluate(() => __app.events.length);
   await page.click('#t-test');
   await page.waitForTimeout(800);
-  ok(await page.evaluate(() => __app.events.length) === 1076, '桌面：打开测试数据后不是 1076 件');
+  ok(await page.evaluate(() => __app.events.length) === n0 + 1000, '桌面：打开测试数据后没有多出 1000 件');
   await page.click('#reset');
   await page.waitForTimeout(900);
   await page.screenshot({ path: shots + 'desktop-test.png' });

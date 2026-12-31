@@ -50,12 +50,13 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
   });
   const view = new OrbitView({ id: 'orbit', orbitAxis: 'Z', fovy: 35 });
 
-  // 选中：{ group, eventId }、{ region } 或 { kind }。被选中的格子 = 同组全部，或没有组时就这一格
+  // 选中：{ group, eventId }、{ eventId, chain }、{ region } 或 { kind }。被选中的格子 = 同组全部，或没有组时就这一格
   const lit = cell => {
     const s = state.sel, e = cell.event;
     if (!s || !e) return false;
     if (s.region) return e.region === s.region;   // 图例里点了一个区域
     if (s.kind) return e.kind === s.kind;         // 图例里点了一类棋子
+    if (s.chain) return s.chain.has(e.id);        // 点了问题或思想：这条链上的事、问题、思想
     return s.group ? e.group === s.group : e.id === s.eventId;
   };
   // level：同一格往上叠的第几层（一国一行时同一年同一国的几件）
@@ -128,6 +129,9 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
         getPath: d => d.path.map(p => [p[0], p[1], heightOf(d.cell) + 0.01]),
         getColor: [70, 62, 52], getWidth: lineStep() > 2 ? 2 : 1, widthUnits: 'pixels', updateTriggers: { getPath: trig },
       }),
+      // 子道分隔线（扇形里分了事件 / 问题 / 思想时）
+      new PathLayer({ id: 'strand-lines', data: state.L && state.L.strandLines ? (state.sel && state.sel.region ? state.L.strandLines.filter(d => d.region === state.sel.region) : state.L.strandLines) : [],
+        getPath: d => d.path.map(([x, y]) => [x, y, 0.03]), getColor: [61, 56, 47, 110], getWidth: 1.5, widthUnits: 'pixels' }),
       // 时期带：画在地面上，中性色（颜色只表示区域）
       ...periodLayers(),
       // 圆盘：点开一组时，这组事件所在的年份各画一道圈（按国家、按类别高亮时不画，圈太多）
@@ -151,6 +155,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     viewState: { target: [0, 0, 0], zoom: 3, rotationX: 48, rotationOrbit: 0 },
     onViewStateChange: ({ viewState, interactionState }) => {
       if (interactionState && Object.values(interactionState).some(Boolean)) state.moved = true;
+      home.rotationOrbit = viewState.rotationOrbit;   // 手动转过的方向，复位以外都保留
       setView(viewState); return state.view;
     },
     onResize: ({ width, height }) => { state.size = [width, height]; if (state.L) { refit(); if (!state.moved) api.reset(false); else setView(state.view); } },
@@ -188,7 +193,8 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
   function fitHome() {
     const [w, h] = state.size, b = state.L.bounds, m = 1.5;  // 留一点边给区域名
     const corners = [];
-    for (const x of [b.minX - m, b.maxX + m]) for (const y of [b.minY - m, b.maxY + m]) for (const z of [0, H_LIFT]) corners.push([x, y, z]);
+    if (state.L.mode === 'disc') { const r = b.maxX + m; for (let k = 0; k < 32; k++) for (const z of [0, H_LIFT]) corners.push([r * Math.cos(k * Math.PI / 16), r * Math.sin(k * Math.PI / 16), z]); }   // 圆盘：按圆框，转到哪个方向都一样大
+    else for (const x of [b.minX - m, b.maxX + m]) for (const y of [b.minY - m, b.maxY + m]) for (const z of [0, H_LIFT]) corners.push([x, y, z]);
     return fitBox(corners, [insets.left, insets.top, w - insets.right, h - insets.bottom], -4, MAX_ZOOM, home);
   }
   function refit() { const f = fitHome(); state.fitZoom = f.zoom; state.home = f.target; }
@@ -225,6 +231,10 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     },
     setInsets(v) { insets = { ...insets, ...v }; if (state.L) { refit(); if (!state.moved) this.reset(false); } },
     toggle(name, on) { state[name] = on; deckgl.setProps({ layers: layers() }); },
+    // 绕盘心转 deg 度（正数逆时针），转完整盘重新装进画面
+    rotate(deg) { home.rotationOrbit = ((home.rotationOrbit || 0) + deg) % 360; refit(); state.moved = false; setView({ ...home, target: state.home, zoom: state.fitZoom }, true); },
+    // 复位：方向也转回去
+    resetAll() { home.rotationOrbit = 0; refit(); this.reset(); },
     reset(animate = true) { if (animate) state.moved = false; setView({ ...home, target: state.home, zoom: state.fitZoom }, animate); },
     flyTo(cell) {
       setView({ ...state.view, target: [cell.x, cell.y, 0], zoom: Math.max(state.view.zoom, Math.log2(MODEL_MIN_PX * 1.6 / R)) }, true);
@@ -240,7 +250,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       setView({ ...state.view, target: [t[0] + cell.x - b[0] + (a[0] - t[0]), t[1] + cell.y - b[1] + (a[1] - t[1]), 0] }, true);
     },
     // 世界坐标 → 屏幕像素（标签层、测试用）
-    project(p) { const vp = deckgl.getViewports()[0] || view.makeViewport({ width: state.size[0], height: state.size[1], viewState: state.view }); return vp.project(p); },
+    project(p) { let vp = null; try { vp = deckgl.getViewports()[0]; } catch { /* deck 还没画第一帧 */ } vp = vp || view.makeViewport({ width: state.size[0], height: state.size[1], viewState: state.view }); return vp.project(p); },
     heightOf, lit, zoomedIn, cellPx, get view() { return state.view; }, get layout() { return state.L; },
   };
   return api;

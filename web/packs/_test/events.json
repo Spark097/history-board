@@ -11,9 +11,7 @@
    "place": "甲地",
    "group": "g1",
    "sources": [],
-   "verified": false,
-   "problems": [],
-   "thinkers": []
+   "verified": false
   },
   {
    "id": "t2",
@@ -26,9 +24,7 @@
    "place": "乙地",
    "group": "g1",
    "sources": [],
-   "verified": false,
-   "problems": [],
-   "thinkers": []
+   "verified": false
   },
   {
    "id": "t3",
@@ -46,9 +42,7 @@
      "url": ""
     }
    ],
-   "verified": true,
-   "problems": [],
-   "thinkers": []
+   "verified": true
   }
  ]
 }
