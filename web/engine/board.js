@@ -151,7 +151,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
 
   const eventOf = o => o && (o.event || (o.cell && o.cell.event)) || null;
   const deckgl = new Deck({
-    parent, views: view, effects: [lighting], controller: { dragMode: 'pan', touchRotate: true, inertia: true },
+    parent, views: view, effects: [lighting], controller: { dragMode: 'rotate', touchRotate: true, inertia: true },   // 左键拖动：左右转圈、上下改俯仰；右键或按住 Shift 拖动：平移
     viewState: { target: [0, 0, 0], zoom: 3, rotationX: 48, rotationOrbit: 0 },
     onViewStateChange: ({ viewState, interactionState }) => {
       if (interactionState && Object.values(interactionState).some(Boolean)) state.moved = true;
@@ -168,7 +168,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     const minZoom = state.fitZoom - 0.5;
     const zoom = Math.max(minZoom, Math.min(MAX_ZOOM, v.zoom));
     const wasStep = lineStep();
-    state.view = { ...v, zoom, minZoom, maxZoom: MAX_ZOOM, rotationX: Math.max(0, Math.min(89, v.rotationX)) };
+    state.view = { ...v, zoom, minZoom, maxZoom: MAX_ZOOM, rotationX: Math.max(10, Math.min(89, v.rotationX)) };
     const vs = transition ? { ...state.view, transitionDuration: 600, transitionInterpolator: new LinearInterpolator(['target', 'zoom', 'rotationX', 'rotationOrbit']) } : state.view;
     deckgl.setProps(wasStep !== lineStep() ? { viewState: vs, layers: layers() } : { viewState: vs });
     onView && onView();
