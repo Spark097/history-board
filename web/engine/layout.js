@@ -193,8 +193,12 @@ export function discLayout(pack, events) {
   // 半径：圆心留洞；有事件的年份那一圈按事件数加厚（事件多的年份把后面的圈往外推，早期密集的几年就摊得开），空年份只占一小段
   const WEDGE = 0.55, A = 2 * Math.PI - WEDGE, PITCH = 2.1;   // PITCH：同一圈上相邻两颗棋子沿圆周的距离
   const regs = pack.regions.filter(x => count.has(x.id));
-  const perYear = new Map();                         // 年份 → (区域 → 件数)
-  for (const e of events) { if (!perYear.has(e.year)) perYear.set(e.year, new Map()); const m = perYear.get(e.year); m.set(e.region, (m.get(e.region) || 0) + 1); }
+  // 道：一个扇形里有问题、思想时，扇形再均分成几条子道（事件 / 问题 / 思想，顺时针），同一年的东西各走各的道
+  const strands = (pack.strands || [{ id: 'event' }]).map(s => s.id), sOf = e => e.strand || strands[0];
+  const split = new Set(events.filter(e => sOf(e) !== strands[0]).map(e => e.region));
+  const nSub = reg => (split.has(reg) ? strands.length : 1);
+  const perYear = new Map();                         // 年份 → (区域|道 → 件数)
+  for (const e of events) { if (!perYear.has(e.year)) perYear.set(e.year, new Map()); const m = perYear.get(e.year), k = e.region + '|' + sOf(e); m.set(k, (m.get(k) || 0) + 1); }
   const radii = R0 => {
     const rad = []; let r = R0;
     for (let c = 0; c < ncol; c++) { const n = (by.get(y0 + c) || []).length, t = n ? 1.45 + 0.3 * n : 0.45; r += t / 2; rad.push(r); r += t / 2; }
@@ -203,7 +207,7 @@ export function discLayout(pack, events) {
   // 扇形：先按事件数分；再保底，某国某年有几件，那一圈上它的弧长就要放得下几颗棋子
   const fit = rad => {
     const need = new Map(regs.map(x => [x.id, 0]));
-    for (const [y, m] of perYear) for (const [reg, n] of m) need.set(reg, Math.max(need.get(reg), (n * PITCH + 0.2) / rad[y - y0]));
+    for (const [y, m] of perYear) for (const [k, n] of m) { const reg = k.split('|')[0]; need.set(reg, Math.max(need.get(reg), nSub(reg) * (n * PITCH + 0.2) / rad[y - y0])); }
     const ang = new Map(), fixed = new Set();
     for (let it = 0; it < regs.length + 1; it++) {
       const free = regs.filter(x => !fixed.has(x.id)), left = A - [...fixed].reduce((t, id) => t + need.get(id), 0);
@@ -234,9 +238,10 @@ export function discLayout(pack, events) {
     cells.push(road);
     const col = [road];
     const per = new Map();
-    for (const e of ev) { if (!per.has(e.region)) per.set(e.region, []); per.get(e.region).push(e); }
-    for (const [reg, list] of per) {
-      const s = secOf.get(reg), mid = (s.a0 + s.a1) / 2, gap = PITCH / rad[c];
+    for (const e of ev) { const k = e.region + '|' + sOf(e); if (!per.has(k)) per.set(k, []); per.get(k).push(e); }
+    for (const [k, list] of per) {
+      const reg = list[0].region, s = secOf.get(reg), n = nSub(reg), i = n > 1 ? strands.indexOf(sOf(list[0])) : 0;
+      const mid = s.a0 + (s.a1 - s.a0) * (i + 0.5) / n, gap = PITCH / rad[c];
       list.forEach((e, k) => {
         const th = mid + (k - (list.length - 1) / 2) * gap;
         const cell = { c, r: k + 1, ...at(rad[c], th), year, road: false, event: e, region: reg };
@@ -249,8 +254,15 @@ export function discLayout(pack, events) {
   // 扇形底色带 + 区域名（扇形外沿和内沿各一个）
   const ring = (r0, r1, a0, a1) => { const n = Math.max(4, Math.ceil((a1 - a0) * 24)), o = [], i = []; for (let k = 0; k <= n; k++) { const th = a0 + (a1 - a0) * k / n; const p = pol(r1, th), q = pol(r0, th); o.push([p.x, p.y]); i.push([q.x, q.y]); } return o.concat(i.reverse()); };
   const lanes = sectors.map(s => ({ region: s.region, polygon: ring(R0 - 1, RMAX + 1, s.a0 + 0.004, s.a1 - 0.004), cells: cells.filter(d => d.region === s.region) }));
+  // 子道的分隔线和道名（道名写在扇形外沿，区域名的里侧）
+  const strandLines = [], strandLabels = [];
+  for (const s of sectors) if (split.has(s.region)) {
+    const n = strands.length;
+    for (let i = 1; i < n; i++) { const th = s.a0 + (s.a1 - s.a0) * i / n; const p = pol(R0 - 1, th), q = pol(RMAX + 1, th); strandLines.push({ region: s.region, path: [[p.x, p.y], [q.x, q.y]] }); }
+    (pack.strands || []).forEach((st, i) => { const p = pol(RMAX + 1.2, s.a0 + (s.a1 - s.a0) * (i + 0.5) / n); strandLabels.push({ region: s.region, strand: st.id, name: st.name, x: p.x, y: p.y }); });
+  }
   const clusters = [];
-  for (const s of sectors) for (const rr of [RMAX + 2.6, R0 - 2.2]) { const p = pol(rr, (s.a0 + s.a1) / 2); clusters.push({ year: null, region: s.region, cells: lanes.find(l => l.region === s.region).cells, spots: [p] }); }
+  for (const s of sectors) for (const rr of [RMAX + (split.has(s.region) ? 4.2 : 2.6), R0 - 2.2]) { const p = pol(rr, (s.a0 + s.a1) / 2); clusters.push({ year: null, region: s.region, cells: lanes.find(l => l.region === s.region).cells, spots: [p] }); }
   const yearMark = c => { const p = pol(rad[c], roadTh - 0.06); return { x: p.x, y: p.y }; };
   // 时期：缺口里贴着年份路右侧的直条，从 from 年那一圈到 to 年那一圈；lane 0 最靠路，往右一道一道排。
   // 名字写在条子右边（左对齐），全景只写名字
@@ -267,12 +279,19 @@ export function discLayout(pack, events) {
     periods.push({ ...p, lane, polygon, line: [], ends: [[side(ra, 0.6), side(ra, d1)], [side(rb, 0.6), side(rb, d1)]], mid: spots[0], spots, cutStart: p.from < y0, cutEnd: p.to > y1 });
   }
   for (const ln of new Set(periods.map(p => p.lane))) periods.filter(p => p.lane === ln).sort((p, q) => p.from - q.from).forEach((p, k) => { p.k = k; });
-  const ext = RMAX + 4;
+  const ext = RMAX + (split.size ? 5.5 : 4);
   const bounds = { minX: -ext, maxX: ext, minY: -ext, maxY: ext };
   const cellAt = (year, k = 1) => (year < y0 || year > y1 ? null : at(rad[year - y0], roadTh));
-  return { cells, byEvent, stacks, clusters, lanes, sectors, maxRow: 0, periods, maxStack, ncol, y0, y1, portrait: false, bounds, center: [0, 0], cellAt, slot: null, yearMark, track: null, tilt: 62, mode: 'disc',
+  return { cells, byEvent, stacks, clusters, lanes, sectors, strandLines, strandLabels, maxRow: 0, periods, maxStack, ncol, y0, y1, portrait: false, bounds, center: [0, 0], cellAt, slot: null, yearMark, track: null, tilt: 62, mode: 'disc',
     // 某一年那一圈（高亮时画一道亮圈，同一年的事一眼连成一圈）
     yearRing: year => { if (year < y0 || year > y1) return null; const rr = rad[year - y0], out = []; for (let k = 0; k <= 96; k++) { const p = pol(rr, k / 96 * 2 * Math.PI); out.push([p.x, p.y]); } return out; } };
+}
+
+// 把 events.json 里的几道合成一张表：事件照旧；问题、思想（pack.strands 里带 list 的道）加上 strand 和棋子类别
+export function items(pack, data) {
+  const out = data.events.slice();
+  for (const s of pack.strands || []) if (s.list) for (const x of data[s.list] || []) out.push({ ...x, strand: s.id, kind: s.kind, group: null });
+  return out;
 }
 
 // 测试数据：可复现的随机事件，用来测容量。种子 7，Park–Miller 随机数；
@@ -289,7 +308,7 @@ export function testEvents(pack, n = 1000, seed = 7) {
     out.push({
       id: 't' + (i + 1), year: y0 + Math.floor(rnd() * ny), month: 1 + Math.floor(rnd() * 12), region: k, kind: null,
       title: '测试事件 ' + (i + 1), text: '随机生成，只用来测试底图容量。', place: '', group: null,
-      sources: [], verified: false, problems: [], thinkers: [], test: true,
+      sources: [], verified: false, test: true,
     });
   }
   return out;

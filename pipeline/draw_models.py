@@ -93,6 +93,12 @@ F['sci'] = (stick(70, 104, 92) + stick(140, 104, 92) + stick(105, 92, 108) +
 F['rel'] = (box(114, 28, 28, 170, '#8a6a45') + box(66, 72, 124, 26, '#8a6a45') +
             P([(94, 206), (100, 190), (156, 190), (162, 206)], '#8d8478'))
 
+# problem 问题：一块石碑，正面刻一个大问号（问题不是事件，放在问题道上）
+QM = 'M104 124 C102 96 154 94 154 122 C154 142 128 142 128 164'
+F['problem'] = (box(70, 82, 104, 118, '#8d8478') +
+                f'<path d="{QM}" fill="none" stroke="{INK}" stroke-width="30"/><path d="{QM}" fill="none" stroke="#f4ecd8" stroke-width="16"/>'
+                f'<circle cx="128" cy="184" r="11" fill="#f4ecd8" stroke="{INK}" stroke-width="6"/>')
+
 os.makedirs(OUT, exist_ok=True)
 for k, g in F.items():
     with open(f'{OUT}/{k}.svg', 'w') as f:

@@ -25,6 +25,7 @@
   .lab.pd.v { white-space:normal; width:1em; line-height:1.1; text-align:center; word-break:break-all; }
   .lab.pd.v small { display:none; }
   .lab.rg { font-size:12px; line-height:1; translate:-50% -50%; }
+  .lab.st { font-size:11px; line-height:1; translate:-50% -50%; font-weight:600; opacity:.85; letter-spacing:.1em; }
   #bar { position:fixed; z-index:3; top:10px; left:10px; right:10px; display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px;
     background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:6px 12px; pointer-events:auto; max-width:max-content; }
   #bar h1 { font-size:15px; margin:0; }
@@ -83,6 +84,8 @@
   <label><input type="checkbox" id="t-borders" checked>区域边框</label>
   <label><input type="checkbox" id="t-periods" checked>时期</label>
   <label><input type="checkbox" id="t-test">测试数据</label>
+  <button id="rot-l" type="button" title="向左转 45°（也可以按住右键拖动）" aria-label="向左转">↺</button>
+  <button id="rot-r" type="button" title="向右转 45°（也可以按住右键拖动）" aria-label="向右转">↻</button>
   <button id="reset" type="button">复位</button>
   <span id="stat"></span>
 </div>

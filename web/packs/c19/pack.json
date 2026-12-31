@@ -151,6 +151,11 @@
    "id": "rel",
    "name": "宗教与教会",
    "art": "art/rel.svg"
+  },
+  {
+   "id": "problem",
+   "name": "问题",
+   "art": "art/problem.svg"
   }
  ],
  "groups": [
@@ -282,6 +287,24 @@
    "lane": 1,
    "sources": [],
    "verified": false
+  }
+ ],
+ "strands": [
+  {
+   "id": "event",
+   "name": "事件"
+  },
+  {
+   "id": "problem",
+   "name": "问题",
+   "list": "problems",
+   "kind": "problem"
+  },
+  {
+   "id": "work",
+   "name": "思想",
+   "list": "works",
+   "kind": "idea"
   }
  ]
 }
