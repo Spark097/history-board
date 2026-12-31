@@ -16,9 +16,6 @@ export function hsl(h, s, l) {
 export const regionBase = r => hsl(r.hue, r.sat ?? 0.5, r.light ?? 0.62);
 export const lighten = c => c.map(v => Math.round(v + (255 - v) * 0.38));
 export const darken = c => c.map(v => Math.round(v * 0.78));
-// 有高亮时，其余格子去饱和、褪向纸色，让亮着的跳出来
-const PAPER = [243, 239, 228];
-export const dimmed = c => { const g = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11; return c.map((v, i) => Math.round((v * 0.2 + g * 0.8) * 0.35 + PAPER[i] * 0.65)); };
 
 export function createBoard({ parent, pack, packBase, onSelect, onView }) {
   const { Deck, OrbitView, PolygonLayer, IconLayer, PathLayer, LightingEffect, AmbientLight, DirectionalLight, LinearInterpolator } = window.deck;
@@ -66,7 +63,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
   const pale = c => c.map(v => Math.round(v + (255 - v) * 0.55));
   const colorOf = cell => {
     const c = cell.road ? ((cell.year % 10 === 0) ? ROAD_DECADE : ROAD) : pale(colors.get(cell.region));
-    return state.sel && !lit(cell) ? dimmed(c) : c;
+    return c;
   };
 
   // 区域交界：同一摞里相邻两格区域不同，就在里面那格朝外的边上画一道
@@ -110,17 +107,19 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     ];
   }
 
+  // 有高亮时只画路面和亮着的格子，其余格子、棋子都不画
+  const shown = (list, cellOf) => (state.sel ? list.filter(d => { const c = cellOf(d); return c.road || lit(c); }) : list);
   function layers() {
     const trig = [state.sel];
     return [
       new PolygonLayer({
-        id: 'hex', data: data.cells, getPolygon: d => d.poly, extruded: true, wireframe: true,
+        id: 'hex', data: shown(data.cells, d => d), getPolygon: d => d.poly, extruded: true, wireframe: true,
         getElevation: heightOf, getFillColor: colorOf, getLineColor: lineColor(), lineWidthMinPixels: 1, pickable: true,
         material: { ambient: 0.55, diffuse: 0.55, shininess: 6, specularColor: [40, 40, 40] },
         transitions: { getElevation: 250 }, updateTriggers: { getElevation: trig, getFillColor: trig },
       }),
       new PathLayer({
-        id: 'borders', data: data.borders, visible: state.borders && lineStep() > 0,
+        id: 'borders', data: shown(data.borders, d => d.cell), visible: state.borders && lineStep() > 0,
         getPath: d => d.path.map(p => [p[0], p[1], heightOf(d.cell) + 0.01]),
         getColor: [70, 62, 52], getWidth: lineStep() > 2 ? 2 : 1, widthUnits: 'pixels', updateTriggers: { getPath: trig },
       }),
@@ -128,11 +127,11 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       ...periodLayers(),
       new PathLayer({ id: 'decades', data: data.decades, visible: state.ticks, getPath: d => d.path, getColor: [70, 62, 52], getWidth: 1.5, widthUnits: 'pixels' }),
       new IconLayer({
-        id: 'models', data: data.icons, pickable: true, billboard: true, sizeUnits: 'common', sizeMinPixels: 40, sizeMaxPixels: 220,
+        id: 'models', data: shown(data.icons, d => d.cell), pickable: true, billboard: true, sizeUnits: 'common', sizeMinPixels: 40, sizeMaxPixels: 220,
         parameters: { depthCompare: 'always' },  // 贴图底部会伸进格子顶面，不做深度遮挡，免得被切掉一截
         getPosition: d => [d.cell.x, d.cell.y, heightOf(d.cell) + 0.02],
         getIcon: d => ({ url: d.url, id: d.key, width: 256, height: 256, anchorY: 236 }),
-        getSize: 2.2, getColor: d => [255, 255, 255, state.sel && !lit(d.cell) ? 45 : 255],
+        getSize: 2.2, getColor: [255, 255, 255, 255],
         transitions: { getPosition: 250 }, updateTriggers: { getPosition: trig, getColor: trig, getIcon: tinted.size },
       }),
     ];
@@ -233,7 +232,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     },
     // 世界坐标 → 屏幕像素（标签层、测试用）
     project(p) { const vp = deckgl.getViewports()[0] || view.makeViewport({ width: state.size[0], height: state.size[1], viewState: state.view }); return vp.project(p); },
-    heightOf, zoomedIn, cellPx, get view() { return state.view; }, get layout() { return state.L; },
+    heightOf, lit, zoomedIn, cellPx, get view() { return state.view; }, get layout() { return state.L; },
   };
   return api;
 }
