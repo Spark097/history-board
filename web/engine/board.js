@@ -1,8 +1,9 @@
 // 沙盘：deck.gl 图层组装、相机、光照。不认识任何世纪，所有内容来自 pack 和 layout。
-import { hexPolygon, S3, R } from './layout.js';
+import { hexPolygon, R } from './layout.js';
 
 const INK = [27, 31, 39];              // #1b1f27 描边
-const H_EMPTY = 0.3, H_EVENT = 0.9, H_LIFT = 1.4;
+const ROAD = [222, 214, 196], ROAD_DECADE = [176, 165, 140];
+const H_ROAD = 0.15, H_EVENT = 0.9, H_LIFT = 1.4;
 const MODEL_MIN_PX = 18;               // 格子在屏上的半径 ≥ 这么多像素才显示模型
 const MAX_ZOOM = 8;
 
@@ -19,12 +20,13 @@ export const darken = c => c.map(v => Math.round(v * 0.78));
 export const dimmed = c => { const g = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11; return c.map(v => Math.round((v * 0.4 + g * 0.6) * 0.6)); };
 
 export function createBoard({ parent, pack, packBase, onSelect, onView }) {
-  const { Deck, OrbitView, PolygonLayer, IconLayer, LineLayer, PathLayer, LightingEffect, AmbientLight, DirectionalLight, LinearInterpolator } = window.deck;
+  const { Deck, OrbitView, PolygonLayer, IconLayer, PathLayer, LightingEffect, AmbientLight, DirectionalLight, LinearInterpolator } = window.deck;
 
-  const colors = new Map(pack.regions.map(r => { const b = regionBase(r); return [r.id, { empty: lighten(b), event: darken(b) }]; }));
+  const colors = new Map(pack.regions.map(r => [r.id, darken(regionBase(r))]));
   const art = new Map(pack.kinds.map(k => [k.id, packBase + k.art]));
 
-  const state = { L: null, sel: null, ticks: true, borders: true, view: null, fitZoom: 3, leftPad: 110, moved: false, size: [parent.clientWidth || 1, parent.clientHeight || 1], fitted: false };
+  const state = { L: null, sel: null, ticks: true, borders: true, view: null, fitZoom: 3, moved: false,
+    size: [parent.clientWidth || 1, parent.clientHeight || 1] };
   const lighting = new LightingEffect({
     amb: new AmbientLight({ color: [255, 248, 235], intensity: 0.95 }),
     sun: new DirectionalLight({ color: [255, 240, 220], intensity: 1.25, direction: [-2, 3, -6] }),
@@ -37,54 +39,32 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     if (!s || !e) return false;
     return s.group ? e.group === s.group : e.id === s.eventId;
   };
-  const heightOf = cell => (cell.event ? (lit(cell) ? H_LIFT : H_EVENT) : H_EMPTY);
+  const heightOf = cell => (cell.road ? H_ROAD : lit(cell) ? H_LIFT : H_EVENT);
   const colorOf = cell => {
-    const c = colors.get(cell.region)[cell.event ? 'event' : 'empty'];
+    const c = cell.road ? ((cell.year % 10 === 0) ? ROAD_DECADE : ROAD) : colors.get(cell.region);
     return state.sel && !lit(cell) ? dimmed(c) : c;
   };
 
-  // 区域交界线：某格的一条边对面是别的区域，就在这格顶面画这条边
+  // 区域交界：同一摞里相邻两格区域不同，就在里面那格朝外的边上画一道
   function borderPaths(L) {
-    const at = new Map(L.cells.map(d => [Math.round(d.x * 100) + ',' + Math.round(d.y * 100), d]));
     const out = [];
-    for (const d of L.cells) {
-      const v = hexPolygon(d.x, d.y, 1);
-      for (let i = 0; i < 6; i++) {
-        const a = Math.PI / 6 + Math.PI / 3 * i;
-        const n = at.get(Math.round((d.x + S3 * R * Math.cos(a)) * 100) + ',' + Math.round((d.y + S3 * R * Math.sin(a)) * 100));
-        if (n && n.region !== d.region) out.push({ cell: d, path: [v[i], v[(i + 1) % 6]] });
-      }
+    for (const col of L.stacks) for (let k = 1; k + 1 < col.length; k++) if (col[k].region !== col[k + 1].region) {
+      const d = col[k], v = hexPolygon(d.x, d.y, 1, d.rot);
+      out.push({ cell: d, path: [v[1], v[2]] });
     }
     return out;
   }
-
-  // 时间刻度：画在第一排格子上方；每年一根短线，每十年一根长线
-  const TICK_Y = 1.5;
-  function tickLines(L) {
-    const out = [];
-    for (let c = 0; c < L.ncol; c++) {
-      const big = (L.y0 + c) % 10 === 0, x = 1.5 * c;
-      out.push({ from: [x, TICK_Y, 0], to: [x, TICK_Y + (big ? 1.1 : 0.45), 0], big });
-    }
-    out.push({ from: [0, TICK_Y, 0], to: [1.5 * (L.ncol - 1), TICK_Y, 0], big: false });
-    return out;
-  }
+  // 十年刻度：从路面朝环内画一小段
   function decadeLines(L) {
-    const out = [];
-    const bottom = new Map();
-    for (const d of L.cells) bottom.set(d.c, Math.min(bottom.get(d.c) ?? 0, d.y));
-    for (let c = 1; c < L.ncol; c++) if ((L.y0 + c) % 10 === 0) {
-      const x = 1.5 * c - 0.75, yb = Math.max(bottom.get(c), bottom.get(c - 1)) - S3 / 2;
-      out.push({ path: [[x, 0.9, H_EMPTY + 0.01], [x, yb, H_EMPTY + 0.01]] });
-    }
-    return out;
+    return L.stacks.map(col => col[0]).filter(d => d.year % 10 === 0)
+      .map(d => ({ path: [[d.x - d.nx * 0.9, d.y - d.ny * 0.9, 0.02], [d.x - d.nx * 1.7, d.y - d.ny * 1.7, 0.02]] }));
   }
 
-  let data = { cells: [], icons: [], borders: [], ticks: [], decades: [] };
+  let data = { cells: [], icons: [], borders: [], decades: [] };
   const cellPx = () => (state.view ? Math.pow(2, state.view.zoom) * R : 10);
   const lineStep = () => Math.max(0, Math.min(5, Math.round((cellPx() - 2) / 3)));  // 0–5 档，格子太小时不描边
   const lineColor = () => [...INK, [0, 50, 90, 140, 200, 255][lineStep()]];
-  const modelsVisible = () => state.view && Math.pow(2, state.view.zoom) * R >= MODEL_MIN_PX;
+  const modelsVisible = () => cellPx() >= MODEL_MIN_PX;
 
   function layers() {
     const trig = [state.sel];
@@ -96,34 +76,33 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
         transitions: { getElevation: 250 }, updateTriggers: { getElevation: trig, getFillColor: trig },
       }),
       new PathLayer({
-        id: 'borders', data: data.borders, visible: state.borders && lineStep() > 0, getPath: d => d.path.map(p => [p[0], p[1], heightOf(d.cell) + 0.01]),
+        id: 'borders', data: data.borders, visible: state.borders && lineStep() > 0,
+        getPath: d => d.path.map(p => [p[0], p[1], heightOf(d.cell) + 0.01]),
         getColor: [70, 62, 52], getWidth: lineStep() > 2 ? 2 : 1, widthUnits: 'pixels', updateTriggers: { getPath: trig },
       }),
-      new PathLayer({ id: 'decades', data: data.decades, visible: state.ticks, getPath: d => d.path, getColor: [70, 62, 52, 150], getWidth: 1, widthUnits: 'pixels' }),
-      new LineLayer({ id: 'ticks', data: data.ticks, getSourcePosition: d => d.from, getTargetPosition: d => d.to, getColor: [70, 62, 52], getWidth: d => (d.big ? 2 : 1), widthUnits: 'pixels' }),
+      new PathLayer({ id: 'decades', data: data.decades, visible: state.ticks, getPath: d => d.path, getColor: [70, 62, 52], getWidth: 1.5, widthUnits: 'pixels' }),
       new IconLayer({
-        id: 'models', data: data.icons, visible: modelsVisible(), pickable: true, billboard: true, sizeUnits: 'pixels',
+        id: 'models', data: data.icons, visible: modelsVisible(), pickable: true, billboard: true, sizeUnits: 'common', sizeMinPixels: 40, sizeMaxPixels: 220,
+        parameters: { depthCompare: 'always' },  // 贴图底部会伸进格子顶面，不做深度遮挡，免得被切掉一截
         getPosition: d => [d.cell.x, d.cell.y, heightOf(d.cell) + 0.02],
         getIcon: d => ({ url: d.url, id: d.kind, width: 256, height: 256, anchorY: 196 }),
-        getSize: 66, getColor: d => [255, 255, 255, state.sel && !lit(d.cell) ? 70 : 255],
+        getSize: 1.8, getColor: d => [255, 255, 255, state.sel && !lit(d.cell) ? 70 : 255],
         transitions: { getPosition: 250 }, updateTriggers: { getPosition: trig, getColor: trig },
       }),
     ];
   }
 
+  const eventOf = o => o && (o.event || (o.cell && o.cell.event)) || null;
   const deckgl = new Deck({
     parent, views: view, effects: [lighting], controller: { dragMode: 'pan', touchRotate: true, inertia: true },
     viewState: { target: [0, 0, 0], zoom: 3, rotationX: 48, rotationOrbit: 0 },
-    onViewStateChange: ({ viewState, interactionState }) => { if (interactionState && Object.values(interactionState).some(Boolean)) state.moved = true; setView(viewState); return state.view; },
-    onResize: ({ width, height }) => { state.size = [width, height]; if (state.L) { refit(); setView(state.view); } },
-    getTooltip: ({ object }) => {
-      const e = object && (object.event || (object.cell && object.cell.event));
-      return e ? { text: `${e.year} ${e.title}`, className: 'deck-tip' } : null;
+    onViewStateChange: ({ viewState, interactionState }) => {
+      if (interactionState && Object.values(interactionState).some(Boolean)) state.moved = true;
+      setView(viewState); return state.view;
     },
-    onClick: info => {
-      const e = info.object && (info.object.event || (info.object.cell && info.object.cell.event));
-      onSelect(e || null);
-    },
+    onResize: ({ width, height }) => { state.size = [width, height]; if (state.L) { refit(); if (!state.moved) api.reset(false); else setView(state.view); } },
+    getTooltip: ({ object }) => { const e = eventOf(object); return e ? { text: `${e.year} ${e.title}`, className: 'deck-tip' } : null; },
+    onClick: info => onSelect(eventOf(info.object)),
     layers: [],
   });
 
@@ -137,49 +116,57 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     onView && onView();
   }
 
-  // 按包围盒算出"整个沙盘装进画面"的缩放值（含俯仰造成的透视）
+  // 按包围盒算出"整个环装进画面"的缩放值（含俯仰造成的透视）
+  const center = () => { const b = state.L.bounds; return [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2, 0]; };
   function fitZoom(rotationX = 48, rotationOrbit = 0) {
-    const L = state.L, [w, h] = state.size, b = L.bounds;
+    const [w, h] = state.size, b = state.L.bounds, m = 1.5;  // 留一点边给区域名
     const corners = [];
-    for (const x of [b.minX, b.maxX]) for (const y of [b.minY, TICK_Y + 2.5]) for (const z of [0, H_LIFT]) corners.push([x, y, z]);
-    const target = center();
+    for (const x of [b.minX - m, b.maxX + m]) for (const y of [b.minY - m, b.maxY + m]) for (const z of [0, H_LIFT]) corners.push([x, y, z]);
+    const target = center(), top = w <= 640 ? 92 : 62;
     const fits = zoom => {
       const vp = view.makeViewport({ width: w, height: h, viewState: { target, zoom, rotationX, rotationOrbit } });
-      const pad = Math.min(state.leftPad, w * 0.45);
-      return corners.every(p => { const [px, py] = vp.project(p); return px >= pad && px <= w - 12 && py >= 60 && py <= h - 12; });
+      return corners.every(p => { const [px, py] = vp.project(p); return px >= 8 && px <= w - 8 && py >= top && py <= h - 8; });
     };
     let lo = -4, hi = MAX_ZOOM;
-    for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; fits(m) ? (lo = m) : (hi = m); }
+    for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; fits(mid) ? (lo = mid) : (hi = mid); }
     return lo;
   }
-  // 中心点要用到缩放值，算两遍收敛
-  function refit() { state.fitZoom = fitZoom(); state.fitZoom = fitZoom(); }
-  const center = () => { const b = state.L.bounds, w = state.size[0], pad = Math.min(state.leftPad, w * 0.45), shift = (pad - 12) / 2 / Math.pow(2, state.fitZoom); return [(b.minX + b.maxX) / 2 - shift, (b.minY + TICK_Y + 2.5) / 2, 0]; };
+  function refit() { state.fitZoom = fitZoom(); }
 
-  return {
+  const api = {
     deck: deckgl,
     setLayout(L) {
+      const first = !state.L, turned = state.L && state.L.portrait !== L.portrait;
       state.L = L;
       data = {
-        cells: L.cells.map(d => Object.assign(d, { poly: hexPolygon(d.x, d.y) })),
+        cells: L.cells.map(d => Object.assign(d, { poly: hexPolygon(d.x, d.y, undefined, d.rot) })),
         icons: L.cells.filter(d => d.event && art.has(d.event.kind)).map(d => ({ cell: d, kind: d.event.kind, url: art.get(d.event.kind) })),
-        borders: borderPaths(L), ticks: tickLines(L), decades: decadeLines(L),
+        borders: borderPaths(L), decades: decadeLines(L),
       };
       if (state.sel && state.sel.eventId && !L.byEvent.has(state.sel.eventId)) state.sel = null;
       refit();
-      if (!state.fitted) { state.fitted = true; this.reset(false); }
+      if (first || turned || !state.moved) this.reset(false);
       deckgl.setProps({ layers: layers() });
     },
     select(sel) { state.sel = sel; deckgl.setProps({ layers: layers() }); },
     toggle(name, on) { state[name] = on; deckgl.setProps({ layers: layers() }); },
-    // 左侧留给区域名的像素宽度（由界面量出来）；用户还没动过相机就重新取景
-    setLeftPad(px) { state.leftPad = px; refit(); if (!state.moved) this.reset(false); },
-    reset(animate = true) { setView({ target: center(), zoom: state.fitZoom, rotationX: 48, rotationOrbit: 0 }, animate); },
+    reset(animate = true) { if (animate) state.moved = false; setView({ target: center(), zoom: state.fitZoom, rotationX: 48, rotationOrbit: 0 }, animate); },
     flyTo(cell) {
       setView({ ...state.view, target: [cell.x, cell.y, 0], zoom: Math.max(state.view.zoom, Math.log2(MODEL_MIN_PX * 1.6 / R)) }, true);
     },
+    // 格子落在 [x0, y0, x1, y1] 这块可见区域之外（被侧栏、抽屉挡住）时，把相机移到让它落在这块区域中间
+    showInside(cell, box) {
+      const [px, py] = this.project([cell.x, cell.y, heightOf(cell)]);
+      if (px >= box[0] && px <= box[2] && py >= box[1] && py <= box[3]) return;
+      const vp = deckgl.getViewports()[0], [w, h] = state.size;
+      const want = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+      const a = vp.unproject([w / 2, h / 2], { targetZ: 0 }), b = vp.unproject(want, { targetZ: 0 });
+      const t = state.view.target;
+      setView({ ...state.view, target: [t[0] + cell.x - b[0] + (a[0] - t[0]), t[1] + cell.y - b[1] + (a[1] - t[1]), 0] }, true);
+    },
     // 世界坐标 → 屏幕像素（标签层、测试用）
     project(p) { const vp = deckgl.getViewports()[0] || view.makeViewport({ width: state.size[0], height: state.size[1], viewState: state.view }); return vp.project(p); },
-    heightOf, modelsVisible, get view() { return state.view; }, get layout() { return state.L; }, TICK_Y,
+    heightOf, modelsVisible, cellPx, get view() { return state.view; }, get layout() { return state.L; },
   };
+  return api;
 }

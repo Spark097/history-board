@@ -31,33 +31,34 @@ async function main() {
 
   let current = events;
   let L = null;
+  const portrait = () => innerWidth < innerHeight;
   function build() {
     current = $('t-test').checked ? events.concat(tests) : events;
-    L = layout(pack, current);
+    L = layout(pack, current, { portrait: portrait() });
     board.setLayout(L);
     buildLabels();
-    $('stat').textContent = `${current.length} 件 · 最高一列 ${L.maxRows} 格`;
+    $('stat').textContent = `${current.length} 件 · 最高一摞 ${L.maxStack} 件`;
   }
 
-  // ---------- 标签层：年份（十年一标）和左侧区域名，HTML，跟着相机投影 ----------
-  // 区域名在左侧排成一列：太挤时上下推开、保持顺序；名字前是该区域的颜色色块，靠颜色和顺序对上带子（不画连线）
+  // ---------- 标签层：HTML，跟着相机投影，模型挡不住 ----------
+  // 年份：每十年一个，写在路面朝环内一侧（环内是空的，不会和格子挤）；首尾两年也标出来。
+  // 区域名：写在每一簇格子旁边的空位上；全景用单字简称，放大到能看见模型时用全名；放不下就不显示（规则四）。
   let years = [], regs = [];
+  const regionOf = new Map(pack.regions.map(r => [r.id, r]));
+  const ink = r => `rgb(${darken(darken(regionBase(r))).join(',')})`;
   function buildLabels() {
     const box = $('labels');
-    years = []; regs = [];
-    for (let y = L.y0; y <= L.y1; y++) if (y % 10 === 0) years.push({ text: String(y), p: [1.5 * (y - L.y0), board.TICK_Y + 2.2, 0] });
-    for (const r of pack.regions) {
-      const b = L.band(r.id, L.y0);
-      regs.push({ text: r.name, color: `rgb(${darken(regionBase(r)).join(',')})`, p: [b.x - 1.1, (b.yTop + b.yBottom) / 2, 0.3] });
+    years = [];
+    for (let c = 0; c < L.ncol; c++) {
+      const y = L.y0 + c;
+      if (y % 10 === 0 || c === 0 || c === L.ncol - 1) { const m = L.yearMark(c); years.push({ text: String(y), p: [m.x, m.y, 0], edge: c === 0 || c === L.ncol - 1 }); }
     }
-    box.innerHTML = years.map(l => `<span class="lab yr">${esc(l.text)}</span>`).join('') + regs.map(l => `<span class="lab rg"><svg class="sw" viewBox="-1 -0.9 2 1.8" aria-hidden="true"><polygon points="1,0 .5,.87 -.5,.87 -1,0 -.5,-.87 .5,-.87" fill="${l.color}"/></svg>${esc(l.text)}</span>`).join('');
+    regs = L.clusters.map(k => ({ k, r: regionOf.get(k.region), spots: k.spots.map(s => [s.x, s.y, 0.3]) }));
+    box.innerHTML = years.map(l => `<span class="lab yr${l.edge ? ' edge' : ''}">${esc(l.text)}</span>`).join('')
+      + regs.map(l => `<span class="lab rg" style="color:${ink(l.r)}"></span>`).join('');
     const spans = box.querySelectorAll('.lab');
     years.forEach((l, i) => { l.el = spans[i]; });
-    regs.forEach((l, i) => { l.el = spans[years.length + i]; });
-    // 整列左对齐：色块排成一条竖线，名字跟在后面
-    const wmax = Math.max(...regs.map(l => l.el.offsetWidth));
-    regs.forEach(l => { l.el.style.width = wmax + 'px'; });
-    board.setLeftPad(wmax + 30);
+    regs.forEach((l, i) => { l.el = spans[years.length + i]; l.text = ''; });
     placeLabels();
   }
   let raf = 0;
@@ -65,31 +66,31 @@ async function main() {
     if (raf) return;
     raf = requestAnimationFrame(() => {
       raf = 0;
-      const w = innerWidth, h = innerHeight;
-      const show = (l, x, y) => {
-        const off = x < -80 || x > w + 80 || y < -20 || y > h + 20;
-        l.el.style.display = off ? 'none' : '';
-        if (!off) l.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-      };
-      // 年份：相邻两个太近就隔一个、隔四个显示
-      const ys = years.map(l => board.project(l.p));
-      const gap = ys.length > 1 ? Math.hypot(ys[1][0] - ys[0][0], ys[1][1] - ys[0][1]) : 99;
-      const every = gap > 38 ? 1 : gap > 19 ? 2 : 5;
-      years.forEach((l, i) => { if (i % every) l.el.style.display = 'none'; else show(l, ys[i][0], ys[i][1]); });
-      // 区域名：一维推开
-      const fs = w <= 640 ? 11 : 13, step = fs + 3;
-      const pts = regs.map(l => board.project(l.p));
-      const pos = pts.map(p => p[1]);
-      for (let k = 0; k < 40; k++) {              // 反复推，直到相邻间距都 ≥ step
-        let moved = false;
-        for (let i = 1; i < pos.length; i++) {
-          const d = pos[i] - pos[i - 1];
-          if (d < step) { const m = (step - d) / 2; pos[i - 1] -= m; pos[i] += m; moved = true; }
-        }
-        if (!moved) break;
+      const w = innerWidth, h = innerHeight, fs = w <= 640 ? 11 : 12, full = board.modelsVisible();
+      // 屏幕上按 24px 分格记已占的矩形，用来判断两个标签会不会叠在一起
+      const G = 24, grid = new Map();
+      const cellsOf = (a) => { const out = []; for (let gx = Math.floor(a[0] / G); gx <= Math.floor(a[2] / G); gx++) for (let gy = Math.floor(a[1] / G); gy <= Math.floor(a[3] / G); gy++) out.push(gx + ',' + gy); return out; };
+      const hit = a => cellsOf(a).some(k => (grid.get(k) || []).some(b => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]));
+      const take = a => cellsOf(a).forEach(k => { if (!grid.has(k)) grid.set(k, []); grid.get(k).push(a); });
+      const onScreen = (x, y) => x > -40 && x < w + 40 && y > -20 && y < h + 20;
+      const put = (el, x, y) => { el.style.display = ''; el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; };
+      for (const l of years) {
+        const [x, y] = board.project(l.p), hw = 18, a = [x - hw, y - 9, x + hw, y + 9];
+        if (!onScreen(x, y) || hit(a)) { l.el.style.display = 'none'; continue; }
+        take(a); put(l.el, x, y);
       }
-      const lx = Math.min(...pts.map(p => p[0])) - 14;   // 名字右端对齐的竖线
-      regs.forEach((l, i) => show(l, lx, pos[i]));
+      for (const l of regs) {
+        const text = full ? l.r.name : (l.r.short || l.r.name);
+        if (text !== l.text) { l.el.textContent = text; l.text = text; }
+        const hw = (text.length * fs) / 2 + 2, hh = fs / 2 + 2;
+        let placed = false;
+        for (const s of l.spots) {
+          const [x, y] = board.project(s), a = [x - hw, y - hh, x + hw, y + hh];
+          if (!onScreen(x, y) || hit(a)) continue;
+          take(a); put(l.el, x, y); placed = true; break;
+        }
+        if (!placed) l.el.style.display = 'none';
+      }
     });
   }
 
@@ -100,7 +101,13 @@ async function main() {
     sel = { group: e.group || null, eventId: e.id };
     board.select(sel);
     renderSide(e);
-    if (fly) board.flyTo(L.byEvent.get(e.id));
+    const cell = L.byEvent.get(e.id);
+    if (fly) board.flyTo(cell);
+    else {
+      // 侧栏（手机上是底部抽屉）挡住了点中的格子，就把相机移开
+      const r = $('side').getBoundingClientRect(), wide = innerWidth > 640;
+      board.showInside(cell, wide ? [20, 70, r.left - 20, innerHeight - 20] : [20, 70, innerWidth - 20, r.top - 20]);
+    }
   }
   function renderSide(e) {
     const side = $('side');
@@ -130,7 +137,8 @@ async function main() {
   $('t-borders').onchange = ev => board.toggle('borders', ev.target.checked);
   $('t-test').onchange = () => { build(); if (sel && !L.byEvent.has(sel.eventId)) select(null); };
   $('reset').onclick = () => board.reset();
-  addEventListener('resize', placeLabels);
+  let wasPortrait = portrait();
+  addEventListener('resize', () => { if (portrait() !== wasPortrait) { wasPortrait = portrait(); build(); } else placeLabels(); });
 
   build();
   window.__app = { pack, get events() { return current; }, get layout() { return L; }, select: id => select(current.find(x => x.id === id), { fly: false }) };

@@ -51,10 +51,17 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   ok(await page.locator('#msg').isHidden(), '桌面：页面显示了载入失败');
   await page.screenshot({ path: shots + 'desktop.png' });
   // 年份标签都在画面内
-  const yrs = await page.$$eval('.lab.yr', els => els.map(e => e.getBoundingClientRect()).map(r => [r.left, r.top, r.right, r.bottom]));
-  ok(yrs.length > 0 && yrs.every(r => r[0] >= 0 && r[2] <= 1280 && r[1] >= 0), '桌面：首屏没把所有年份标签装进画面');
+  const yrs = await page.$$eval('.lab.yr', els => els.filter(e => e.style.display !== 'none').map(e => e.getBoundingClientRect()).map(r => [r.left, r.top, r.right, r.bottom]));
+  ok(yrs.length >= 10 && yrs.every(r => r[0] >= 0 && r[2] <= 1280 && r[1] >= 0 && r[3] <= 800), `桌面：首屏显示的年份标签只有 ${yrs.length} 个，或有的跑出了画面`);
+  // 两个可见标签不能叠在一起
+  const labs = await page.$$eval('.lab', els => els.filter(e => e.style.display !== 'none').map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }));
+  const overlap = labs.some((a, i) => labs.some((b, j) => j > i && a[0] < b[2] - 1 && a[2] > b[0] + 1 && a[1] < b[3] - 1 && a[3] > b[1] + 1));
+  ok(!overlap, '桌面：有两个标签叠在一起');
   // 区域名
-  ok((await page.$$('.lab.rg')).length === (await page.evaluate(() => __app.pack.regions.length)), '桌面：区域名个数不对');
+  const shown = await page.$$eval('.lab.rg', els => els.filter(e => e.style.display !== 'none').length);
+  const total = await page.evaluate(() => __app.layout.clusters.length);
+  ok(shown >= total * 0.6, `桌面：区域名只显示了 ${shown}/${total} 个`);
+  console.log(`桌面首屏：区域名显示 ${shown}/${total} 个`);
 
   // 点 1848 年 "巴黎二月革命"（c19 里的 e049）：先找到格子的屏幕位置
   const target = await page.evaluate(() => {
@@ -124,7 +131,7 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   const { page, ctx, logs } = await open('test-pack', { viewport: { width: 1280, height: 800 } }, '?pack=_test');
   ok(await page.locator('#msg').isHidden(), '_test 包：页面显示了载入失败');
   ok(await page.evaluate(() => __app.events.length) === 3, '_test 包：事件不是 3 条');
-  ok((await page.$$('.lab.rg')).length === 2, '_test 包：区域名不是 2 个');
+  ok(await page.$$eval('.lab.rg', els => els.filter(e => e.style.display !== 'none').length) >= 1, '_test 包：没有显示区域名');
   await page.screenshot({ path: shots + 'test-pack.png' });
   const errs = filterFontErrors(logs);
   ok(!errs.length, '_test 包：控制台有错误：' + errs.join(' | '));

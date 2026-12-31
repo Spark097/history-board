@@ -1,76 +1,91 @@
-// 布局检查（纯函数，不开浏览器）。对 c19 和 _test 两个包各跑一遍，c19 再加 1000 条测试数据跑一遍。
+// 布局检查（纯函数，不开浏览器）。每个包横、竖各跑一遍，c19 再加 1000 条测试数据跑一遍。
 //   node tests/layout_test.mjs
 import { readFileSync, readdirSync } from 'node:fs';
-import { layout, testEvents, decadeOf, S3, R } from '../web/engine/layout.js';
+import { layout, testEvents, S3, R, STEP } from '../web/engine/layout.js';
 const load = (id, f) => JSON.parse(readFileSync(new URL(`../web/packs/${id}/${f}`, import.meta.url)));
 const errors = [];
 const ok = (good, msg) => { if (!good) errors.push(msg); };
+const near = (a, b, eps = 1e-6) => Math.abs(a - b) < eps;
 
-function check(name, pack, events) {
-  const L = layout(pack, events);
-  const regions = pack.regions.map(r => r.id);
-  // 1. 每条事件恰好一格，没有两条事件同格
-  const used = new Map();
-  for (const cell of L.cells) if (cell.event) {
-    ok(!used.has(cell.event.id), `${name}：事件 ${cell.event.id} 占了两格`);
-    used.set(cell.event.id, cell);
-  }
-  ok(used.size === events.length, `${name}：${events.length} 条事件只放进了 ${used.size} 格`);
-  for (const e of events) {
-    const cell = used.get(e.id);
-    ok(cell && cell.year === e.year && cell.region === e.region, `${name}：事件 ${e.id} 放错了列或区域`);
-  }
-  const pos = new Set();
-  for (const cell of L.cells) { const k = cell.c + ':' + cell.r; ok(!pos.has(k), `${name}：格子 ${k} 重复`); pos.add(k); }
+function check(name, pack, events, portrait) {
+  const L = layout(pack, events, { portrait });
+  const tag = `${name}（${portrait ? '竖' : '横'}）`;
+  const ri = new Map(pack.regions.map((r, i) => [r.id, i]));
+  const gi = new Map((pack.groups || []).map((g, i) => [g.id, i]));
 
-  // 2–4. 按列检查
-  const by = new Map();
-  for (const e of events) by.set(e.region + '|' + e.year, (by.get(e.region + '|' + e.year) || 0) + 1);
-  for (let c = 0; c < L.ncol; c++) {
-    const col = L.cells.filter(d => d.c === c).sort((a, b) => a.r - b.r);
-    const year = L.y0 + c;
-    col.forEach((d, i) => ok(d.r === i, `${name}：${year} 列第 ${i} 格的行号是 ${d.r}（中间有空行）`));
-    for (let i = 1; i < col.length; i++) {
-      const dist = Math.hypot(col[i].x - col[i - 1].x, col[i].y - col[i - 1].y);
-      ok(Math.abs(dist - S3 * R) < 1e-6, `${name}：${year} 列第 ${i} 格和上一格距离 ${dist}，应为 √3`);
-    }
-    // 区域顺序 = pack.regions 的顺序，每个区域连成一段
-    const seq = col.map(d => d.region).filter((r, i, a) => i === 0 || a[i - 1] !== r);
-    ok(seq.join() === regions.join(), `${name}：${year} 列的区域顺序是 ${seq.join()}`);
-    // 厚度 = 本十年里该区域最忙那一年的件数，至少 1
-    for (const id of regions) {
-      let m = 0;
-      for (let y = Math.max(decadeOf(year), L.y0); y <= Math.min(decadeOf(year) + 9, L.y1); y++) m = Math.max(m, by.get(id + '|' + y) || 0);
-      const n = col.filter(d => d.region === id).length;
-      ok(n === Math.max(1, m), `${name}：${year} 列 ${id} 厚 ${n} 格，应为 ${Math.max(1, m)}`);
+  // 1. 每年恰好一格路面；其余每一格都是一件事（没有就是没有）；每件事恰好一格，在它那一年
+  ok(L.cells.filter(d => d.road).length === L.ncol, `${tag}：路面格数不等于年数`);
+  ok(L.cells.every(d => d.road || d.event), `${tag}：有既不是路面也没有事件的空格`);
+  const seen = new Map();
+  for (const d of L.cells) if (d.event) { ok(!seen.has(d.event.id), `${tag}：事件 ${d.event.id} 占了两格`); seen.set(d.event.id, d); }
+  ok(seen.size === events.length, `${tag}：${events.length} 条事件只放进了 ${seen.size} 格`);
+  for (const e of events) { const d = seen.get(e.id); ok(d && d.year === e.year, `${tag}：事件 ${e.id} 不在 ${e.year} 年那一摞`); }
+
+  // 2. 没有两格重叠：任意两格中心距离 ≥ √3（六边形外接圆半径 1 时正好贴边）
+  const G = 4, grid = new Map(), key = (x, y) => Math.floor(x / G) + ',' + Math.floor(y / G);
+  for (const d of L.cells) { const k = key(d.x, d.y); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(d); }
+  let minD = Infinity;
+  for (const d of L.cells) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+    for (const o of grid.get(Math.floor(d.x / G) + dx + ',' + (Math.floor(d.y / G) + dy)) || []) if (o !== d) minD = Math.min(minD, Math.hypot(d.x - o.x, d.y - o.y));
+  }
+  ok(minD >= S3 * R - 1e-6, `${tag}：有两格重叠，最近中心距 ${minD}`);
+
+  // 3. 一摞里上下相邻两格中心距 = √3；4. 排序：区域 → 事件组 → 月份
+  for (const col of L.stacks) {
+    for (let k = 1; k < col.length; k++) ok(near(Math.hypot(col[k].x - col[k - 1].x, col[k].y - col[k - 1].y), S3 * R), `${tag}：${col[0].year} 年第 ${k} 格和上一格不贴边`);
+    for (let k = 2; k < col.length; k++) {
+      const a = col[k - 1].event, b = col[k].event;
+      const ka = [ri.get(a.region), gi.get(a.group) ?? Infinity, a.month ?? 13], kb = [ri.get(b.region), gi.get(b.group) ?? Infinity, b.month ?? 13];
+      const cmp = ka[0] - kb[0] || ka[1] - kb[1] || ka[2] - kb[2];
+      ok(cmp <= 0, `${tag}：${col[0].year} 年里 ${a.id} 和 ${b.id} 的先后不对`);
     }
   }
-  // 相邻列错开半格：列 c 和 c+1 第 0 行
-  if (L.ncol > 1) ok(Math.abs(L.cells.find(d => d.c === 1 && d.r === 0).y - (-S3 / 2)) < 1e-9, `${name}：奇数列没有下移半格`);
-  // cellAt 能给任意区域 × 年份返回坐标，并和格子一致
-  for (const id of regions) for (const y of [L.y0, L.y1]) {
-    const p = L.cellAt(id, y), cell = L.cells.find(d => d.c === p.c && d.r === p.r);
-    ok(cell && cell.region === id && cell.year === y && cell.x === p.x && cell.y === p.y, `${name}：cellAt(${id}, ${y}) 不对`);
+  // 5. 路面首尾相接成环：相邻年份的路面隔 1.5（弯道上偶数列在里圈正好 1.5，奇数列略宽），首尾之间留出接口
+  const road = L.stacks.map(col => col[0]);
+  for (let c = 1; c < road.length; c++) {
+    const d = Math.hypot(road[c].x - road[c - 1].x, road[c].y - road[c - 1].y);
+    ok(d > STEP && d < 2.2, `${tag}：${road[c].year} 年路面和上一年隔 ${d.toFixed(3)}`);
   }
-  ok(L.cellAt(regions[0], L.y0 - 1) === null, `${name}：范围外的 cellAt 应返回 null`);
-  console.log(`[${name}] ${events.length} 条，${L.ncol} 列，最高一列 ${L.maxRows} 格`);
-  return L;
+  const seam = Math.hypot(road[0].x - road.at(-1).x, road[0].y - road.at(-1).y);
+  ok(road.length < 3 || seam > 2 * STEP, `${tag}：首尾接口太窄（${seam.toFixed(2)}）`);
+  // 顺时针：路面绕环心转的总角度 ≈ -2π（接口除外）
+  let turn = 0;
+  for (let c = 1; c < road.length; c++) {
+    const a0 = Math.atan2(road[c - 1].y - L.center[1], road[c - 1].x - L.center[0]), a1 = Math.atan2(road[c].y - L.center[1], road[c].x - L.center[0]);
+    turn += ((a1 - a0 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+  }
+  ok(road.length < 10 || (turn < -1.7 * Math.PI && turn > -2 * Math.PI), `${tag}：跑道不是顺时针走一圈（转了 ${(turn / Math.PI).toFixed(2)}π）`);
+  // 起点：横屏在左边中间，竖屏在顶上中间
+  const b = L.bounds, rx = road.map(d => d.x), ry = road.map(d => d.y);
+  if (portrait) ok(road[0].y > Math.max(...ry) - 2 && Math.abs(road[0].x - L.center[0]) < 3, `${tag}：起点不在顶上中间`);
+  else ok(road[0].x < Math.min(...rx) + 2 && Math.abs(road[0].y - L.center[1]) < 3, `${tag}：起点不在左边中间`);
+
+  // 6. cellAt 和格子一致；超出这一摞的位置也能算（以后放思想家、问题零件）
+  for (const col of L.stacks) for (const d of col) {
+    const p = L.cellAt(d.year, d.r);
+    ok(near(p.x, d.x) && near(p.y, d.y), `${tag}：cellAt(${d.year}, ${d.r}) 不对`);
+  }
+  ok(L.cellAt(L.y0 - 1) === null, `${tag}：范围外的 cellAt 应返回 null`);
+  const extra = L.cellAt(L.y0, L.stacks[0].length);
+  ok(extra && L.cells.every(d => Math.hypot(d.x - extra.x, d.y - extra.y) > 1e-6), `${tag}：摞外的下一个位置不该和已有格子重合`);
+  // 7. 区域名的空位不能压在格子上
+  for (const k of L.clusters) for (const s of k.spots) ok(L.cells.every(d => Math.hypot(d.x - s.x, d.y - s.y) > S3 * R * 0.99), `${tag}：${k.year} 年 ${k.region} 的区域名位置压在格子上`);
+  if (!portrait) console.log(`[${name}] ${events.length} 条，${L.ncol} 年，最高一摞 ${L.maxStack} 件，环 ${(b.maxX - b.minX).toFixed(0)}×${(b.maxY - b.minY).toFixed(0)}`);
 }
 
 for (const id of readdirSync(new URL('../web/packs/', import.meta.url), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name)) {
   const pack = load(id, 'pack.json'), { events } = load(id, 'events.json');
-  check(id, pack, events);
-  if (id === 'c19') check(id + ' + 测试数据', pack, events.concat(testEvents(pack)));
+  for (const portrait of [false, true]) {
+    check(id, pack, events, portrait);
+    if (id === 'c19') check(id + ' + 测试数据', pack, events.concat(testEvents(pack)), portrait);
+  }
 }
-// 测试数据可复现
 const p = load('c19', 'pack.json');
 ok(JSON.stringify(testEvents(p)) === JSON.stringify(testEvents(p)), '测试数据两次生成不一样');
 
-// 引擎里不许写死任何世纪：不能出现四位数年份、c19 的区域 id 或区域名
-import { readdirSync as ls } from 'node:fs';
-const c19 = load('c19', 'pack.json');
-const words = [...c19.regions.flatMap(r => [r.name]), ...c19.regions.map(r => `'${r.id}'`), ...c19.regions.map(r => `"${r.id}"`), ...c19.kinds.map(k => k.name)];
-for (const f of ls(new URL('../web/engine/', import.meta.url))) {
+// 引擎里不许写死任何世纪：不能出现四位数年份、c19 的区域 id 或名称、类别名
+const words = [...p.regions.flatMap(r => [r.name, `'${r.id}'`, `"${r.id}"`]), ...p.kinds.map(k => k.name)];
+for (const f of readdirSync(new URL('../web/engine/', import.meta.url))) {
   const src = readFileSync(new URL(`../web/engine/${f}`, import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
   const years = src.match(/\b(1[5-9][0-9]{2}|20[0-9]{2})\b/g);
   ok(!years, `engine/${f} 里出现了年份常量 ${years}`);
