@@ -88,8 +88,13 @@ async function main() {
       const take = a => cellsOf(a).forEach(k => { if (!grid.has(k)) grid.set(k, []); grid.get(k).push(a); });
       const onScreen = (x, y) => x > -40 && x < w + 40 && y > -20 && y < h + 20;
       const put = (el, x, y) => { el.style.display = ''; el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; };
+      // 沿屏幕方向 u 把一个 w×h 的标签推出去，让它的边贴着 (x, y) 外 gap 像素
+      const push = (x, y, u, w, h, gap) => { const e = Math.abs(u[0]) * w / 2 + Math.abs(u[1]) * h / 2 + gap; return [x + u[0] * e, y + u[1] * e]; };
+      const dirOf = (p, v) => { const [x0, y0] = board.project(p), [x1, y1] = board.project([p[0] + v[0], p[1] + v[1], p[2] || 0]); const n = Math.hypot(x1 - x0, y1 - y0) || 1; return [(x1 - x0) / n, (y1 - y0) / n]; };
       for (const l of years) {
-        const [x, y] = board.project(l.p), hw = 18, a = [x - hw, y - 10.5, x + hw, y + 10.5];   // 年份字高约 20px
+        let [x, y] = board.project(l.p);
+        if (L.roadPerp) [x, y] = push(x, y, dirOf(l.p, [-L.roadPerp.x, -L.roadPerp.y]), 36, 20, 4);   // 圆盘：年份贴在路的外侧，转到哪个方向都一样
+        const hw = 18, a = [x - hw, y - 10.5, x + hw, y + 10.5];   // 年份字高约 20px
         if (!onScreen(x, y) || hit(a)) { l.el.style.display = 'none'; continue; }
         take(a); put(l.el, x, y);
       }
@@ -104,12 +109,18 @@ async function main() {
           l.el.classList.toggle('v', L.portrait && Math.abs(ex - x) > Math.abs(ey - y));
           l.el.style.display = '';
           const r = l.el.getBoundingClientRect(), hw = r.width / 2 + 2, hh = r.height / 2 + 2;
-          // left：名字贴在条子外侧。盘转过以后外侧可能朝左，就改成右边缘贴着条子
-          const out = ex >= x ? 1 : -1;
-          const cx = s.left ? x + out * (hw + (s.dx || 0)) : x;
-          const a = [cx - hw, y - hh, cx + hw, y + hh];
-          if (!onScreen(cx, y) || hit(a)) continue;
-          take(a); put(l.el, cx, y); placed = true; break;
+          // left：名字贴在条子外侧，沿屏幕上"离开年份路"的方向推出去（盘怎么转都一样）
+          let cx = x, cy = y;
+          if (s.left) {
+            const n = Math.hypot(ex - x, ey - y) || 1, u = [(ex - x) / n, (ey - y) / n], side = Math.abs(u[0]) > 0.7;
+            // 路在屏幕上竖着（名字横着往外排）：第二道的名字排在第一道右边，挤不下再往外挪；路横过来时只按道错开一行，放不下就不写
+            if (!side && s.extra) continue;
+            const gap = side ? s.lane * 118 + s.extra : s.lane * 22;
+            [cx, cy] = push(x, y, u, 2 * hw - 4, 2 * hh - 4, 2 + gap);
+          }
+          const a = [cx - hw, cy - hh, cx + hw, cy + hh];
+          if (!onScreen(cx, cy) || hit(a)) continue;
+          take(a); put(l.el, cx, cy); placed = true; break;
         }
         if (!placed) l.el.style.display = 'none';
       }

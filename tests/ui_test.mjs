@@ -137,6 +137,9 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   // 旋转按钮：转 45°，复位转回来
   await page.click('#rot-r'); await page.waitForTimeout(800);
   ok(Math.abs(await page.evaluate(() => __board.view.rotationOrbit) - 45) < 1, '桌面：点 ↻ 后没有转 45°');
+  // 转过以后，年份字仍然贴在年份路旁边（离路面中心不超过 40px）
+  const far = await page.evaluate(() => { const L = __board.layout; return [...document.querySelectorAll('.lab.yr')].filter(e => e.style.display !== 'none').map(e => { const y = +e.textContent, m = L.yearMark(y - L.y0), [x0, y0] = __board.project([m.x, m.y, 0]), r = e.getBoundingClientRect(); return Math.hypot((r.left + r.right) / 2 - x0, (r.top + r.bottom) / 2 - y0); }).filter(d => d > 40).length; });
+  ok(far === 0, `桌面：转 45° 后有 ${far} 个年份字离年份路太远`);
   await page.click('#reset'); await page.waitForTimeout(800);
   ok(Math.abs(await page.evaluate(() => __board.view.rotationOrbit)) < 1, '桌面：复位后方向没有转回来');
   // 放大到能看见模型
