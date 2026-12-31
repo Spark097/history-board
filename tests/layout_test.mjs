@@ -126,6 +126,20 @@ function checkDisc(name, pack, events) {
   const grp = new Map();
   for (const d of ev) { const k = d.region + '|' + (d.event.strand || '') + '|' + d.year; if (!grp.has(k)) grp.set(k, []); grp.get(k).push(Math.hypot(d.x, d.y)); }
   for (const [k, list] of grp) ok(Math.max(...list) - Math.min(...list) < S3 * R, `${tag}：${k} 同年的几件沿半径叠开了`);
+  // 问题线：有 to 的问题各有一道，从起始年那圈到 to 那圈，别的棋子不压在这一道上
+  for (const e of events.filter(x => x.to > x.year)) {
+    const bar = L.bars.find(x => x.id === e.id);
+    ok(bar, `${tag}：问题 ${e.id} 没有画出时段`);
+    if (bar) { const r1 = Math.hypot(...bar.path[1]), want = Math.hypot(road.get(Math.min(e.to, L.y1)).x, road.get(Math.min(e.to, L.y1)).y); ok(near(r1, want, 1e-6), `${tag}：问题 ${e.id} 的时段没有画到 ${e.to} 年`); }
+  }
+  // 合流、分裂：pack.regionHistory 每条都画出来
+  ok(L.history.length === (pack.regionHistory || []).filter(h => L.sectors.some(s => s.region === h.region)).length, `${tag}：合流 / 分裂没有全画出来`);
+  // 聚焦：被点的扇形至少占一半；盘的大小（K）不变；每件事仍在自己那一年的圈上、自己的扇形里
+  const fr = L.sectors.slice().sort((a, b) => b.a1 - b.a0 - (a.a1 - a.a0))[L.sectors.length - 1].region;
+  const F = layout(pack, events, { focus: fr }), fs = F.sectors.find(s => s.region === fr);
+  ok(Math.abs(F.K - L.K) < 1e-9, `${tag}：聚焦后盘的大小变了`);
+  ok(fs.a1 - fs.a0 >= (2 * Math.PI - 0.55) * 0.5 - 1e-6, `${tag}：聚焦的扇形不到一半`);
+  ok(events.every(e => { const d = F.byEvent.get(e.id), s2 = F.sectors.find(s => s.region === e.region); return d && near(Math.hypot(d.x, d.y), Math.hypot(road.get(e.year).x, road.get(e.year).y), 1e-6) && inArc(th(d), s2.a0, s2.a1); }), `${tag}：聚焦后有事件跑出了自己的圈或扇形`);
   const b = L.bounds;
   console.log(`[${name}] 放射盘：${events.length} 条，${L.sectors.length} 个扇形，盘径 ${(b.maxX - b.minX).toFixed(0)}`);
 }

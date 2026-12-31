@@ -317,5 +317,52 @@
  ],
  "keyYears": [
   1848
+ ],
+ "themes": [
+  {
+   "id": "t_labor",
+   "name": "工人问题"
+  },
+  {
+   "id": "t_nation",
+   "name": "民族与统一"
+  }
+ ],
+ "regionHistory": [
+  {
+   "region": "de",
+   "type": "merge",
+   "year": 1871,
+   "parts": 4,
+   "label": "德意志帝国"
+  },
+  {
+   "region": "it",
+   "type": "merge",
+   "year": 1861,
+   "parts": 4,
+   "label": "意大利王国"
+  },
+  {
+   "region": "low",
+   "type": "split",
+   "year": 1830,
+   "parts": 2,
+   "label": "比利时独立"
+  },
+  {
+   "region": "bk",
+   "type": "split",
+   "year": 1830,
+   "parts": 2,
+   "label": "希腊独立"
+  },
+  {
+   "region": "bk",
+   "type": "split",
+   "year": 1878,
+   "parts": 4,
+   "label": "塞、罗、黑独立"
+  }
  ]
 }

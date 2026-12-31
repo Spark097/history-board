@@ -56,8 +56,8 @@ function sorter(pack) {
   return (a, b) => (ri.get(a.region) - ri.get(b.region)) || (g(a) - g(b)) || (m(a) - m(b)) || String(a.id).localeCompare(String(b.id));
 }
 
-export function layout(pack, events, { portrait = false, mode = 'disc' } = {}) {
-  if (mode === 'disc') return discLayout(pack, events);
+export function layout(pack, events, { portrait = false, mode = 'disc', focus = null } = {}) {
+  if (mode === 'disc') return discLayout(pack, events, { focus });
   const [y0, y1] = pack.range;
   const ncol = y1 - y0 + 1;
   const regionOK = new Set(pack.regions.map(r => r.id));
@@ -182,7 +182,9 @@ export function layout(pack, events, { portrait = false, mode = 'disc' } = {}) {
 
 // 放射盘（样图）：时间沿半径往外走，每个区域占一块扇形；有事件的年份占一整格，空年份只占一小段。
 // 留一块扇形缺口给年份刻度（一条从圆心往外的路）和时期带。
-export function discLayout(pack, events) {
+export function discLayout(pack, events, { focus = null, K: fixedK = null } = {}) {
+  // 聚焦：先按平常排一遍定下 K（盘的大小不变），再让聚焦的扇形占一半，别的扇形压窄
+  if (focus && fixedK == null) { const base = discLayout(pack, events); if (!base.sectors.some(s => s.region === focus)) return base; return discLayout(pack, events, { focus, K: base.K }); }
   const [y0, y1] = pack.range, ncol = y1 - y0 + 1;
   const by = new Map();
   for (const e of events) { if (!by.has(e.year)) by.set(e.year, []); by.get(e.year).push(e); }
@@ -203,6 +205,12 @@ export function discLayout(pack, events) {
   const firstYear = new Map();
   for (const e of events) { const k = e.region; firstYear.set(k, Math.min(firstYear.get(k) ?? Infinity, e.year)); }
   const sectorsFor = (R0, K) => {
+    if (focus) {
+      const ang = new Map(), fc = count.get(focus), tot = regs.reduce((t, x) => t + count.get(x.id), 0);
+      const fa = Math.max(A * fc / tot, A * 0.5), rest = A - fa, ot = tot - fc;
+      for (const x of regs) ang.set(x.id, x.id === focus ? fa : rest * count.get(x.id) / ot);
+      return ang;
+    }
     const need = new Map(regs.map(x => [x.id, nSub(x.id) * 1.6 * D / (R0 + (firstYear.get(x.id) - y0) * K)]));
     const ang = new Map(), fixed = new Set();
     for (let it = 0; it < regs.length + 1; it++) {
@@ -235,14 +243,17 @@ export function discLayout(pack, events) {
         for (const t of k ? [mid - k * step, mid + k * step] : [mid]) { if (t < lo - 1e-9 || t > hi + 1e-9) continue; const p = pol(rr, t); if (!clash(p.x, p.y)) { th = t; break; } }
         if (th !== null) break;
       }
-      if (th === null) return null;
+      if (th === null) { if (focus && e.region !== focus) th = Math.max(lo, Math.min(hi, mid)); else return null; }   // 聚焦时被压窄的扇形允许叠
       const c = at(rr, th); placed.push({ e, th, c });
-      const g = key(c.x, c.y); if (!grid.has(g)) grid.set(g, []); grid.get(g).push(c);
+      const add = pt => { const g = key(pt.x, pt.y); if (!grid.has(g)) grid.set(g, []); grid.get(g).push(pt); };
+      if (!focus || e.region === focus) add(c);
+      // 持续一段时间的问题：从起始年到 to 那一年画一道，这一道上留空，后来的棋子不压上去
+      if (e.to > e.year && (!focus || e.region === focus)) for (let r2 = rr + D; r2 <= R0 + (Math.min(e.to, y1) - y0) * K; r2 += D / 2) add(pol(r2, th));
     }
     return { sectors, secOf, placed };
   };
-  let K = 0.12, R0, packed;
-  for (;; K *= 1.04) { R0 = (ncol - 1) * K / 2; packed = tryPack(R0, K); if (packed) break; }
+  let K = fixedK ?? 0.12, R0, packed;
+  for (;; K *= 1.04) { R0 = (ncol - 1) * K / 2; packed = tryPack(R0, K); if (packed) break; if (fixedK != null) throw new Error('聚焦布局放不下'); }
   const RMAX = R0 + (ncol - 1) * K + 0.5 * K;
   const rad = Array.from({ length: ncol }, (_, c) => R0 + c * K);
   const { sectors, secOf, placed } = packed;
@@ -302,10 +313,43 @@ export function discLayout(pack, events) {
   const cellAt = (year, k = 1) => (year < y0 || year > y1 ? null : at(rad[year - y0], roadTh));
   // 十年一道同心圆（全景也画）；pack.keyYears 里的年份（如一场大革命那年）加粗
   const circle = rr => { const out = []; for (let k = 0; k <= 160; k++) { const p = pol(rr, k / 160 * 2 * Math.PI); out.push([p.x, p.y]); } return out; };
+  // 问题那一道（起始年 → to）
+  const bars = placed.filter(p => p.e.to > p.e.year).map(p => ({ id: p.e.id, region: p.e.region, th: p.th, from: p.e.year, to: Math.min(p.e.to, y1),
+    path: [p.c, pol(R0 + (Math.min(p.e.to, y1) - y0) * K, p.th)].map(q => [q.x, q.y]) }));
+  const thOf = new Map(placed.map(p => [p.e.id, p.th]));
+  const arc = (rr, t0, t1) => { const n = Math.max(2, Math.ceil(Math.abs(t1 - t0) * rr / 0.6)), o = []; for (let k = 0; k <= n; k++) { const q = pol(rr, t0 + (t1 - t0) * k / n); o.push([q.x, q.y]); } return o; };
+  // 连线：一件事 / 一部书沿它自己那一年的圈，弧线走到问题那一道上（年份在问题的时段外，就先走到最近的一端）
+  const linkPath = (itemId, problemId) => {
+    const a = where.get(itemId), b = bars.find(x => x.id === problemId) || (where.get(problemId) && { th: where.get(problemId).th, from: where.get(problemId).e.year, to: where.get(problemId).e.year });
+    if (!a || !b) return null;
+    const y = a.e.year, rr = R0 + (y - y0) * K, path = arc(rr, a.th, b.th);
+    if (y < b.from || y > b.to) { const ry = R0 + ((y < b.from ? b.from : b.to) - y0) * K, q = pol(ry, b.th); path.push([q.x, q.y]); }
+    return path;
+  };
+  // 跨国的同类问题：两个问题之间，沿较晚那一年的圈连一道弧（不穿过年份路的缺口）
+  const themePath = (q1, q2) => {
+    const a = where.get(q1), b = where.get(q2); if (!a || !b) return null;
+    const y = Math.max(a.e.year, b.e.year), rr = R0 + (y - y0) * K;
+    const p0 = pol(R0 + (a.e.year - y0) * K, a.th), p1 = pol(R0 + (b.e.year - y0) * K, b.th);
+    return [[p0.x, p0.y], ...arc(rr, a.th, b.th), [p1.x, p1.y]];
+  };
+  // 合流、分裂：扇形里画几道细线。合流：几道线在那一年收成一点；分裂：从那一年的一点分出去，一直通到外沿
+  const history = [];
+  for (const h of pack.regionHistory || []) {
+    const s = secOf.get(h.region); if (!s) continue;
+    const ry = R0 + (h.year - y0) * K, span = 6 * K, mid = (s.a0 + s.a1) / 2, lines = [];
+    for (let i = 1; i < h.parts; i++) {
+      const t = s.a0 + (s.a1 - s.a0) * i / h.parts;
+      if (h.type === 'merge') lines.push([...arc(R0, t, t), ...arc(Math.max(R0, ry - span), t, t), [pol(ry, mid).x, pol(ry, mid).y]]);
+      else lines.push([[pol(ry, mid).x, pol(ry, mid).y], ...arc(ry + span, t, t), ...arc(RMAX, t, t)]);
+    }
+    const lp = pol(ry, mid);
+    history.push({ ...h, lines, at: { x: lp.x, y: lp.y } });
+  }
   const keys = new Set(pack.keyYears || []);
   const rings = [];
   for (let c = 0; c < ncol; c++) { const year = y0 + c; if (year % 10 === 0 || keys.has(year)) rings.push({ year, key: keys.has(year), path: circle(rad[c]) }); }
-  return { cells, byEvent, stacks, clusters, lanes, sectors, rings, K, R0, RMAX, rad, strandLines, strandLabels, maxRow: 0, periods, maxStack, ncol, y0, y1, portrait: false, bounds, center: [0, 0], cellAt, slot: null, yearMark, track: null, tilt: 90, mode: 'disc',
+  return { cells, byEvent, stacks, clusters, lanes, sectors, rings, K, R0, RMAX, rad, bars, linkPath, themePath, history, focus, thetaOf: id => thOf.get(id), strandLines, strandLabels, maxRow: 0, periods, maxStack, ncol, y0, y1, portrait: false, bounds, center: [0, 0], cellAt, slot: null, yearMark, track: null, tilt: 90, mode: 'disc',
     roadPerp: (q => ({ x: q.x, y: q.y }))(pol(1, roadTh + Math.PI / 2)),   // 垂直于年份路、指向时期条一侧的单位向量（年份写在另一侧）
     // 某一年那一圈（高亮时画一道亮圈，同一年的事一眼连成一圈）
     yearRing: year => { if (year < y0 || year > y1) return null; const rr = rad[year - y0], out = []; for (let k = 0; k <= 96; k++) { const p = pol(rr, k / 96 * 2 * Math.PI); out.push([p.x, p.y]); } return out; } };

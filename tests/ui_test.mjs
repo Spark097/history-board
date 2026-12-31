@@ -95,6 +95,7 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
     ok(r.n > 0 && r.up && r.rest, `桌面：图例点了 ${key}=${id}，抬起的格子不对`);
     ok(await btn.getAttribute('aria-pressed') === 'true', `桌面：图例按钮 ${id} 没显示按下`);
     if (key === 'region') await page.screenshot({ path: shots + 'desktop-legend.png' });
+    if (key === 'region') { const share = await page.evaluate(id => { const S = __board.layout.sectors, s = S.find(x => x.region === id), tot = S.reduce((t, x) => t + x.a1 - x.a0, 0); return (s.a1 - s.a0) / tot; }, id); ok(share >= 0.5 - 1e-6, `桌面：点图例里的国家后，它的扇形只占 ${(share * 100) | 0}%，没有展开`); }
     await btn.click();
     await page.waitForTimeout(300);
     ok(await page.evaluate(() => __app.layout.cells.every(c => !c.event || __board.heightOf(c) < 0.5)), `桌面：再点图例 ${id} 没有取消高亮`);
@@ -134,14 +135,22 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   await page.keyboard.press('Escape');
   ok(await page.locator('#side').isHidden(), '桌面：按 Esc 没有取消选择');
   // 链：点一个问题，它、引出它的事、回应它的思想一起亮；侧栏列出这几样
-  const q = await page.evaluate(() => (__app.events.find(x => x.from && x.from.length) || {}).id);
+  // 样板用"有出路"的问题（如英国工人问题）；没有就用第一个有 from 的
+  const q = await page.evaluate(() => (__app.events.find(x => x.paths && x.theme) || __app.events.find(x => x.from && x.from.length) || {}).id);
   if (q) {
     await page.evaluate(id => __app.select(id), q);
     await page.waitForTimeout(600);
-    const want = await page.evaluate(id => { const e = __app.events, x = e.find(y => y.id === id); return 1 + x.from.length + e.filter(y => (y.answers || []).includes(id)).length; }, q);
-    const got = await page.evaluate(() => __board.layout.cells.filter(c => c.event && __board.lit(c)).length);
-    ok(got === want, `桌面：点问题 ${q} 后亮起 ${got} 格，应该 ${want} 格`);
-    ok(await page.locator('#side ol.chain li').count() === want - 1, '桌面：问题的侧栏没有列出整条链');
+    const want = await page.evaluate(id => { const e = __app.events, x = e.find(y => y.id === id);
+      const ids = new Set([id, ...(x.from || []), ...(x.paths || []).flatMap(p => p.refs || []), ...(x.outcomeRefs || []), ...e.filter(y => (y.answers || []).includes(id)).map(y => y.id), ...(x.theme ? e.filter(y => y.theme === x.theme).map(y => y.id) : [])]);
+      return [...ids].filter(k => e.some(y => y.id === k)); }, q);
+    const got = await page.evaluate(() => __board.layout.cells.filter(c => c.event && __board.lit(c)).map(c => c.event.id));
+    ok(got.length === want.length && want.every(k => got.includes(k)), `桌面：点问题 ${q} 后亮起 ${got.length} 格，应该 ${want.length} 格`);
+    const listed = await page.$$eval('#side ol.chain button', bs => bs.map(b => b.dataset.id));
+    ok(want.filter(k => k !== q).every(k => listed.includes(k)), '桌面：问题的侧栏没有列出整条链');
+    const card = await page.evaluate(id => { const x = __app.events.find(y => y.id === id); return !x.paths || (document.querySelectorAll('#side .path').length === x.paths.length && /困境/.test(document.querySelector('#side').textContent) && /后来怎样/.test(document.querySelector('#side').textContent)); }, q);
+    ok(card, '桌面：问题卡没有分成困境 / 出路 / 后来怎样');
+    const nl = await page.evaluate(() => (__board.selection && __board.selection.links || []).length);
+    ok(nl > 0, '桌面：选中问题后没有画出连线');
     await page.waitForTimeout(400);
     await page.screenshot({ path: shots + 'desktop-chain.png' });
     await page.keyboard.press('Escape');

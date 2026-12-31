@@ -75,6 +75,26 @@ for (const id of dirs) {
     if (!Array.isArray(x.answers) || !x.answers.length) bad(id, `思想 ${x.id}：answers 要列出它回应的问题`);
     for (const r of x.answers || []) if (!qIds.has(r)) bad(id, `思想 ${x.id}：answers 里的 ${r} 不是本包的问题`);
   }
+  // 问题线：持续一段时间（to）、困境 / 出路 / 后来怎样；出路里引用的东西要存在；主题要在 pack.themes 里
+  const anyIds = new Set([...evIds, ...Object.values(lists).flat().map(x => x.id)]);
+  const T = new Set((pack.themes || []).map(t => t.id));
+  for (const t of pack.themes || []) if (!/^t_/.test(t.id)) bad(id, `主题 ${t.id}：id 要以 t_ 开头`);
+  for (const x of lists.problem || []) {
+    const at = `问题 ${x.id}`;
+    if (x.to != null && !(Number.isInteger(x.to) && x.to >= x.year)) bad(id, `${at}：to（${x.to}）要是不早于起始年的整数`);
+    if (x.paths) {
+      if (!x.plight || !x.outcome) bad(id, `${at}：有出路就要写困境（plight）和后来怎样（outcome）`);
+      for (const pa of x.paths) {
+        if (!pa.name || !['yes', 'part', 'no'].includes(pa.result)) bad(id, `${at}：出路"${pa.name}"缺名字或 result 不是 yes/part/no`);
+        for (const r of pa.refs || []) if (!anyIds.has(r)) bad(id, `${at}：出路"${pa.name}"引用的 ${r} 不存在`);
+      }
+    }
+    for (const r of x.outcomeRefs || []) if (!anyIds.has(r)) bad(id, `${at}：outcomeRefs 里的 ${r} 不存在`);
+    if (x.theme != null && !T.has(x.theme)) bad(id, `${at}：主题 ${x.theme} 不在 pack.themes 里`);
+  }
+  for (const h of pack.regionHistory || []) {
+    if (!R.has(h.region) || !['merge', 'split'].includes(h.type) || !(h.year >= y0 && h.year <= y1) || !(h.parts >= 2)) bad(id, `regionHistory：${JSON.stringify(h)} 不对`);
+  }
   const nx = S.map(s => `${s.name} ${lists[s.id].length} 条`).join('，');
   console.log(`[${id}] ${events.length} 条事件${nx ? '，' + nx : ''}，待核对 ${unverified} 条`);
 }
