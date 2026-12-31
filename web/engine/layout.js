@@ -274,8 +274,8 @@ export function discLayout(pack, events) {
     const lane = p.lane || 0, d0 = 1.4 + lane * 2.3, d1 = d0 + 1.9, ra = rad[ca] + 0.15, rb = rad[cb] - 0.15;
     const polygon = [side(ra, d0), side(rb, d0), side(rb, d1), side(ra, d1)];
     const q = pol(1, roadTh + Math.PI / 2);
-    // 早期几圈很短，名字挤不下：同一高度再往右挪着试（dx 是屏幕像素）
-    const spots = [0, 130, 260].flatMap(dx => [0.5, 0.3, 0.7, 0, 1].map(f => { const [x, y] = side(ra + (rb - ra) * f, d1 + 0.6); return { x, y, nx: q.x, ny: q.y, left: true, lane, extra: dx }; }));   // dx：屏幕上再往右挪几像素，第二道的名字排在第一道名字的右边
+    // 名字只贴着自己的条子写（不往远处挪，挪远了就认不出是哪一段）；写不下就不写，图例里有全部时期
+    const spots = [0].flatMap(dx => [0.5, 0.3, 0.7, 0, 1].map(f => { const [x, y] = side(ra + (rb - ra) * f, d1 + 0.6); return { x, y, nx: q.x, ny: q.y, left: true, lane, extra: dx }; }));   // dx：屏幕上再往右挪几像素，第二道的名字排在第一道名字的右边
     periods.push({ ...p, lane, polygon, line: [], ends: [[side(ra, 0.6), side(ra, d1)], [side(rb, 0.6), side(rb, d1)]], mid: spots[0], spots, cutStart: p.from < y0, cutEnd: p.to > y1 });
   }
   for (const ln of new Set(periods.map(p => p.lane))) periods.filter(p => p.lane === ln).sort((p, q) => p.from - q.from).forEach((p, k) => { p.k = k; });
