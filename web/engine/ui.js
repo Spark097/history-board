@@ -34,7 +34,7 @@ async function main() {
   const portrait = () => innerWidth < innerHeight;
   function build() {
     current = $('t-test').checked ? events.concat(tests) : events;
-    L = layout(pack, current, { portrait: portrait(), mode: new URLSearchParams(location.search).get('layout') || 'lanes' });
+    L = layout(pack, current, { portrait: portrait(), mode: new URLSearchParams(location.search).get('layout') || 'disc' });
     board.setLayout(L);
     buildLabels();
     $('stat').textContent = `${current.length} 件 · 最高一摞 ${L.maxStack} 件`;
@@ -98,9 +98,10 @@ async function main() {
           l.el.classList.toggle('v', L.portrait && Math.abs(ex - x) > Math.abs(ey - y));
           l.el.style.display = '';
           const r = l.el.getBoundingClientRect(), hw = r.width / 2 + 2, hh = r.height / 2 + 2;
-          const a = [x - hw, y - hh, x + hw, y + hh];
-          if (!onScreen(x, y) || hit(a)) continue;
-          take(a); put(l.el, x, y); placed = true; break;
+          const cx = s.left ? x + hw + (s.dx || 0) : x;   // left：位置是标签的左边缘
+          const a = [cx - hw, y - hh, cx + hw, y + hh];
+          if (!onScreen(cx, y) || hit(a)) continue;
+          take(a); put(l.el, cx, y); placed = true; break;
         }
         if (!placed) l.el.style.display = 'none';
       }
@@ -141,7 +142,9 @@ async function main() {
   }
   // 图例选中：只换高亮，不动镜头、不开侧栏
   function pick(p) {
+    const had = document.body.classList.contains('has-side');
     sel = p; board.select(p); renderSide(null); renderLegend(); buildLabels();
+    if (had && L.mode === 'disc') { setInsets(); board.reset(); }
   }
 
   // ---------- 选择与侧栏 ----------
@@ -155,7 +158,7 @@ async function main() {
     // 侧栏（手机上是底部抽屉）以外能看见沙盘的那块区域
     const r = $('side').getBoundingClientRect(), wide = innerWidth > 640;
     const box = wide ? [ui.legend.getBoundingClientRect().right + 30, 80, r.left - 30, innerHeight - 30] : [20, 100, innerWidth - 20, r.top - 50];
-    if (L.mode === 'disc' && !fly) board.reset();                  // 圆盘一屏就是全部：点开一组不放大，看那一圈
+    if (L.mode === 'disc' && !fly) { setInsets(); board.reset(); }                  // 圆盘一屏就是全部：点开一组不放大，看那一圈
     else if (fly) board.flyTo(cell);
     else if (e.group) board.frame(board.groupCells(e.group), box);   // 有事件组：整组都放进画面
     else board.showInside(cell, box);
@@ -194,7 +197,8 @@ async function main() {
   addEventListener('resize', () => { if (portrait() !== wasPortrait) { wasPortrait = portrait(); build(); } else placeLabels(); });
 
   // 告诉引擎界面挡住了哪几条边，"整个环"就摆在剩下的地方
-  const setInsets = () => board.setInsets(innerWidth > 640 ? { left: 190, top: 62 } : { left: 8, top: 92 });
+  // 侧栏开着时右边也让出来（圆盘整个挪到侧栏左边）
+  const setInsets = () => board.setInsets(innerWidth > 640 ? { left: 190, top: 62, right: document.body.classList.contains('has-side') ? 350 : 8 } : { left: 8, top: 92, right: 8 });
   setInsets();
   addEventListener('resize', setInsets);
   build();

@@ -1,4 +1,4 @@
-// 布局检查（纯函数，不开浏览器）。每个包横、竖各跑一遍，c19 再加 1000 条测试数据跑一遍。
+// 布局检查（纯函数，不开浏览器）。默认的放射盘每个包跑一遍；旧的跑道环（?layout=lanes）横、竖各跑一遍；c19 再加 1000 条测试数据。
 //   node tests/layout_test.mjs
 import { readFileSync, readdirSync } from 'node:fs';
 import { layout, testEvents, S3, R, STEP } from '../web/engine/layout.js';
@@ -8,7 +8,7 @@ const ok = (good, msg) => { if (!good) errors.push(msg); };
 const near = (a, b, eps = 1e-6) => Math.abs(a - b) < eps;
 
 function check(name, pack, events, portrait) {
-  const L = layout(pack, events, { portrait });
+  const L = layout(pack, events, { portrait, mode: 'lanes' });
   const tag = `${name}（${portrait ? '竖' : '横'}）`;
   const ri = new Map(pack.regions.map((r, i) => [r.id, i]));
   const gi = new Map((pack.groups || []).map((g, i) => [g.id, i]));
@@ -83,8 +83,40 @@ function check(name, pack, events, portrait) {
   if (!portrait) console.log(`[${name}] ${events.length} 条，${L.ncol} 年，最高一摞 ${L.maxStack} 件，环 ${(b.maxX - b.minX).toFixed(0)}×${(b.maxY - b.minY).toFixed(0)}`);
 }
 
+// 放射盘：每件事一格、在它那一年的圈上、在它区域的扇形里；格子不重叠；时期条和区域名不压格子
+function checkDisc(name, pack, events) {
+  const L = layout(pack, events);
+  const tag = `${name}（放射盘）`;
+  ok(L.mode === 'disc', `${tag}：默认布局不是放射盘`);
+  ok(L.cells.filter(d => d.road).length === L.ncol, `${tag}：年份路格数不等于年数`);
+  const seen = new Map();
+  for (const d of L.cells) if (d.event) { ok(!seen.has(d.event.id), `${tag}：事件 ${d.event.id} 占了两格`); seen.set(d.event.id, d); }
+  ok(seen.size === events.length, `${tag}：${events.length} 条事件只放进了 ${seen.size} 格`);
+  const road = new Map(L.cells.filter(d => d.road).map(d => [d.year, d]));
+  const th = d => { let a = Math.PI - Math.atan2(d.y, d.x); return ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); };
+  const inArc = (a, a0, a1) => { const w = x => ((x % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); return w(a - a0) <= w(a1 - a0) + 1e-9; };
+  for (const e of events) {
+    const d = seen.get(e.id); if (!d) continue;
+    ok(near(Math.hypot(d.x, d.y), Math.hypot(road.get(e.year).x, road.get(e.year).y), 1e-6), `${tag}：事件 ${e.id} 不在 ${e.year} 年那一圈上`);
+    const s = L.sectors.find(s => s.region === e.region);
+    ok(s && inArc(th(d), s.a0, s.a1), `${tag}：事件 ${e.id} 不在 ${e.region} 的扇形里`);
+  }
+  const ev = L.cells.filter(d => d.event);
+  let minD = Infinity;
+  for (let i = 0; i < ev.length; i++) for (let j = i + 1; j < ev.length; j++) minD = Math.min(minD, Math.hypot(ev[i].x - ev[j].x, ev[i].y - ev[j].y));
+  ok(ev.length < 2 || minD >= S3 * R - 1e-6, `${tag}：有两格重叠，最近中心距 ${minD.toFixed(3)}`);
+  for (const k of L.clusters) for (const s of k.spots) ok(ev.every(d => Math.hypot(d.x - s.x, d.y - s.y) > S3 * R * 0.99), `${tag}：${k.region} 的区域名位置压在格子上`);
+  const nP = (pack.periods || []).filter(p => p.to > L.y0 && p.from < L.y1).length;
+  ok(L.periods.length === nP, `${tag}：本包范围内有 ${nP} 个时期，只画出 ${L.periods.length} 个`);
+  for (const p of L.periods) ok(p.polygon.every(([x, y]) => ev.every(d => Math.hypot(d.x - x, d.y - y) > R * 1.05)), `${tag}：时期 ${p.id} 的条子压在格子上`);
+  const b = L.bounds;
+  console.log(`[${name}] 放射盘：${events.length} 条，${L.sectors.length} 个扇形，盘径 ${(b.maxX - b.minX).toFixed(0)}`);
+}
+
 for (const id of readdirSync(new URL('../web/packs/', import.meta.url), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name)) {
   const pack = load(id, 'pack.json'), { events } = load(id, 'events.json');
+  checkDisc(id, pack, events);
+  if (id === 'c19') checkDisc(id + ' + 测试数据', pack, events.concat(testEvents(pack)));
   for (const portrait of [false, true]) {
     check(id, pack, events, portrait);
     if (id === 'c19') check(id + ' + 测试数据', pack, events.concat(testEvents(pack)), portrait);

@@ -56,7 +56,7 @@ function sorter(pack) {
   return (a, b) => (ri.get(a.region) - ri.get(b.region)) || (g(a) - g(b)) || (m(a) - m(b)) || String(a.id).localeCompare(String(b.id));
 }
 
-export function layout(pack, events, { portrait = false, mode = 'lanes' } = {}) {
+export function layout(pack, events, { portrait = false, mode = 'disc' } = {}) {
   if (mode === 'disc') return discLayout(pack, events);
   const [y0, y1] = pack.range;
   const ncol = y1 - y0 + 1;
@@ -252,23 +252,25 @@ export function discLayout(pack, events) {
   const clusters = [];
   for (const s of sectors) for (const rr of [RMAX + 2.6, R0 - 2.2]) { const p = pol(rr, (s.a0 + s.a1) / 2); clusters.push({ year: null, region: s.region, cells: lanes.find(l => l.region === s.region).cells, spots: [p] }); }
   const yearMark = c => { const p = pol(rad[c], roadTh - 0.06); return { x: p.x, y: p.y }; };
-  // 时期：缺口里年份路两侧的窄扇形，从 from 年那一圈到 to 年那一圈
+  // 时期：缺口里贴着年份路右侧的直条，从 from 年那一圈到 to 年那一圈；lane 0 最靠路，往右一道一道排。
+  // 名字写在条子右边（左对齐），全景只写名字
+  const side = (rr, d) => { const p = pol(rr, roadTh), q = pol(1, roadTh + Math.PI / 2); return [p.x + q.x * d, p.y + q.y * d]; };
   const periods = [];
   for (const p of pack.periods || []) {
     const ca = Math.max(p.from, y0) - y0, cb = Math.min(p.to, y1) - y0;
     if (cb <= ca) continue;
-    const lane = p.lane || 0, t0 = roadTh + 0.05 + lane * 0.1, t1 = t0 + 0.085;
-    const polygon = [];
-    for (let k = 0; k <= 12; k++) { const rr = rad[ca] + (rad[cb] - rad[ca]) * k / 12, q = pol(rr, t0); polygon.push([q.x, q.y]); }
-    for (let k = 12; k >= 0; k--) { const rr = rad[ca] + (rad[cb] - rad[ca]) * k / 12, q = pol(rr, t1); polygon.push([q.x, q.y]); }
-    const spots = [0.5, 0.3, 0.7].map(f => { const q = pol(rad[ca] + (rad[cb] - rad[ca]) * f, (t0 + t1) / 2); return { x: q.x, y: q.y, nx: 0, ny: 0 }; });
-    periods.push({ ...p, lane, polygon, line: [], ends: [], mid: spots[0], spots, cutStart: p.from < y0, cutEnd: p.to > y1 });
+    const lane = p.lane || 0, d0 = 1.4 + lane * 2.3, d1 = d0 + 1.9, ra = rad[ca] + 0.15, rb = rad[cb] - 0.15;
+    const polygon = [side(ra, d0), side(rb, d0), side(rb, d1), side(ra, d1)];
+    const q = pol(1, roadTh + Math.PI / 2);
+    // 早期几圈很短，名字挤不下：同一高度再往右挪着试（dx 是屏幕像素）
+    const spots = [0, 130, 260].flatMap(dx => [0.5, 0.3, 0.7, 0, 1].map(f => { const [x, y] = side(ra + (rb - ra) * f, d1 + 0.6); return { x, y, nx: q.x, ny: q.y, left: true, dx: lane * 118 + dx }; }));   // dx：屏幕上再往右挪几像素，第二道的名字排在第一道名字的右边
+    periods.push({ ...p, lane, polygon, line: [], ends: [[side(ra, 0.6), side(ra, d1)], [side(rb, 0.6), side(rb, d1)]], mid: spots[0], spots, cutStart: p.from < y0, cutEnd: p.to > y1 });
   }
   for (const ln of new Set(periods.map(p => p.lane))) periods.filter(p => p.lane === ln).sort((p, q) => p.from - q.from).forEach((p, k) => { p.k = k; });
   const ext = RMAX + 4;
   const bounds = { minX: -ext, maxX: ext, minY: -ext, maxY: ext };
   const cellAt = (year, k = 1) => (year < y0 || year > y1 ? null : at(rad[year - y0], roadTh));
-  return { cells, byEvent, stacks, clusters, lanes, maxRow: 0, periods, maxStack, ncol, y0, y1, portrait: false, bounds, center: [0, 0], cellAt, slot: null, yearMark, track: null, tilt: 62, mode: 'disc',
+  return { cells, byEvent, stacks, clusters, lanes, sectors, maxRow: 0, periods, maxStack, ncol, y0, y1, portrait: false, bounds, center: [0, 0], cellAt, slot: null, yearMark, track: null, tilt: 62, mode: 'disc',
     // 某一年那一圈（高亮时画一道亮圈，同一年的事一眼连成一圈）
     yearRing: year => { if (year < y0 || year > y1) return null; const rr = rad[year - y0], out = []; for (let k = 0; k <= 96; k++) { const p = pol(rr, k / 96 * 2 * Math.PI); out.push([p.x, p.y]); } return out; } };
 }
