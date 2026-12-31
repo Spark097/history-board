@@ -20,7 +20,7 @@ export const darken = c => c.map(v => Math.round(v * 0.78));
 export const dimmed = c => { const g = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11; return c.map(v => Math.round((v * 0.4 + g * 0.6) * 0.6)); };
 
 export function createBoard({ parent, pack, packBase, onSelect, onView }) {
-  const { Deck, OrbitView, PolygonLayer, IconLayer, PathLayer, LightingEffect, AmbientLight, DirectionalLight, LinearInterpolator } = window.deck;
+  const { Deck, OrbitView, PolygonLayer, IconLayer, PathLayer, LightingEffect, AmbientLight, DirectionalLight, LinearInterpolator, PathStyleExtension } = window.deck;
 
   const colors = new Map(pack.regions.map(r => [r.id, darken(regionBase(r))]));
   const art = new Map(pack.kinds.map(k => [k.id, packBase + k.art]));
@@ -60,7 +60,27 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       .map(d => ({ path: [[d.x - d.nx * 0.9, d.y - d.ny * 0.9, 0.02], [d.x - d.nx * 1.7, d.y - d.ny * 1.7, 0.02]] }));
   }
 
-  let data = { cells: [], icons: [], borders: [], decades: [], periods: [] };
+  let data = { cells: [], icons: [], borders: [], decades: [], periods: [], route: [] };
+
+  // 同一事件组的格子，按时间先后排（同月的按在摞里的位置）
+  const byTime = (a, b) => a.year - b.year || (a.event.month ?? 13) - (b.event.month ?? 13) || a.r - b.r;
+  const groupCells = group => (state.L && group ? state.L.cells.filter(d => d.event && d.event.group === group).sort(byTime) : []);
+  // 路线（借鉴 taiwan 项目的支线连线）：相邻两站之间一段拱起的曲线，从抬起的格子顶面出发，
+  // 往上拱、再往一侧稍弯，来回的两段才不会叠成一条。路线只表示先后，不代表因果。
+  function routeOf(cells) {
+    const legs = [], top = H_LIFT + 0.05;
+    for (let i = 1; i < cells.length; i++) {
+      const a = cells[i - 1], b = cells[i], dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy);
+      const lift = Math.min(6, 0.8 + 0.22 * dist), bend = 0.18;
+      const path = [];
+      for (let k = 0; k <= 24; k++) {
+        const t = k / 24, s = 4 * t * (1 - t);
+        path.push([a.x + dx * t - dy * bend * s, a.y + dy * t + dx * bend * s, top + lift * s]);
+      }
+      legs.push(path);
+    }
+    return legs;
+  }
   const cellPx = () => (state.view ? Math.pow(2, state.view.zoom) * R : 10);
   const lineStep = () => Math.max(0, Math.min(5, Math.round((cellPx() - 2) / 3)));  // 0–5 档，格子太小时不描边
   const lineColor = () => [...INK, [0, 50, 90, 140, 200, 255][lineStep()]];
@@ -86,6 +106,10 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
         getFillColor: d => (d.lane % 2 ? [120, 108, 84, 46] : [92, 82, 64, 62]), getLineColor: [92, 82, 64, 210],
         getLineWidth: 1.2, lineWidthUnits: 'pixels',
       }),
+      // 选中事件组的路线：深色底 + 白色虚线（同 taiwan 项目的铁轨）
+      new PathLayer({ id: 'route-bed', data: data.route, getPath: d => d, getColor: [27, 31, 39, 200], getWidth: 7, widthUnits: 'pixels', capRounded: true, jointRounded: true, parameters: { depthCompare: 'always' } }),
+      new PathLayer({ id: 'route', data: data.route, getPath: d => d, getColor: [255, 255, 255, 255], getWidth: 3.5, widthUnits: 'pixels',
+        getDashArray: [2, 1.6], extensions: [new PathStyleExtension({ highPrecisionDash: true })], parameters: { depthCompare: 'always' } }),
       new PathLayer({ id: 'decades', data: data.decades, visible: state.ticks, getPath: d => d.path, getColor: [70, 62, 52], getWidth: 1.5, widthUnits: 'pixels' }),
       new IconLayer({
         id: 'models', data: data.icons, visible: modelsVisible(), pickable: true, billboard: true, sizeUnits: 'common', sizeMinPixels: 32, sizeMaxPixels: 220,
@@ -150,11 +174,40 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
         borders: borderPaths(L), decades: decadeLines(L), periods: L.periods,
       };
       if (state.sel && state.sel.eventId && !L.byEvent.has(state.sel.eventId)) state.sel = null;
+      data.route = state.sel && state.sel.group ? routeOf(groupCells(state.sel.group)) : [];
       refit();
       if (first || turned || !state.moved) this.reset(false);
       deckgl.setProps({ layers: layers() });
     },
-    select(sel) { state.sel = sel; deckgl.setProps({ layers: layers() }); },
+    select(sel) {
+      state.sel = sel;
+      data.route = sel && sel.group ? routeOf(groupCells(sel.group)) : [];
+      deckgl.setProps({ layers: layers() });
+    },
+    groupCells,
+    // 让一组格子（抬起后的样子）都落进屏幕上 [x0, y0, x1, y1] 这块区域，并尽量放大
+    frame(cells, box) {
+      if (!cells.length) return;
+      const pts = cells.flatMap(d => [[d.x - R, d.y - R, 0], [d.x + R, d.y + R, H_LIFT + 2]]);
+      const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+      const c = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, 0];
+      const [w, h] = state.size, bw = box[2] - box[0], bh = box[3] - box[1];
+      const spread = zoom => {
+        const vp = view.makeViewport({ width: w, height: h, viewState: { ...state.view, target: c, zoom } });
+        const q = pts.map(p => vp.project(p)), qx = q.map(p => p[0]), qy = q.map(p => p[1]);
+        return Math.max(...qx) - Math.min(...qx) <= bw && Math.max(...qy) - Math.min(...qy) <= bh;
+      };
+      // 取装得下的最大缩放，但不超过"刚好看清棋子"的程度
+      let lo = state.fitZoom - 0.5, hi = Math.max(lo, Math.log2(MODEL_MIN_PX * 2.2 / R));
+      for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; spread(m) ? (lo = m) : (hi = m); }
+      const zoom = lo;
+      // 让这组格子的中心落在 box 中间
+      const vp = view.makeViewport({ width: w, height: h, viewState: { ...state.view, target: c, zoom } });
+      const q = pts.map(p => vp.project(p)), mid = [(Math.min(...q.map(p => p[0])) + Math.max(...q.map(p => p[0]))) / 2, (Math.min(...q.map(p => p[1])) + Math.max(...q.map(p => p[1]))) / 2];
+      const want = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+      const a = vp.unproject(mid, { targetZ: 0 }), b = vp.unproject(want, { targetZ: 0 });
+      setView({ ...state.view, zoom, target: [c[0] + a[0] - b[0], c[1] + a[1] - b[1], 0] }, true);
+    },
     toggle(name, on) { state[name] = on; deckgl.setProps({ layers: layers() }); },
     reset(animate = true) { if (animate) state.moved = false; setView({ target: center(), zoom: state.fitZoom, rotationX: 48, rotationOrbit: 0 }, animate); },
     flyTo(cell) {

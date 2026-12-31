@@ -43,7 +43,8 @@ async function main() {
   // ---------- 标签层：HTML，跟着相机投影，模型挡不住 ----------
   // 年份：每十年一个，写在路面朝环内一侧（环内是空的，不会和格子挤）；首尾两年也标出来。
   // 区域名：写在每一簇格子旁边的空位上；全景用单字简称，放大到能看见模型时用全名；放不下就不显示（规则四）。
-  let years = [], regs = [], pds = [];
+  let sel = null;
+  let years = [], regs = [], pds = [], nos = [];
   const regionOf = new Map(pack.regions.map(r => [r.id, r]));
   const ink = r => `rgb(${darken(darken(regionBase(r))).join(',')})`;
   function buildLabels() {
@@ -57,13 +58,18 @@ async function main() {
     // 时期名写在带子中间；起止年份小一号跟在后面，超出本包范围的一端加箭头
     pds = $('t-periods').checked ? L.periods.map(p => ({ spots: p.spots, name: p.name,
       span: `${p.cutStart ? '← ' : ''}${p.from}–${p.to}${p.cutEnd ? ' →' : ''}` })) : [];
-    box.innerHTML = years.map(l => `<span class="lab yr${l.edge ? ' edge' : ''}">${esc(l.text)}</span>`).join('')
+    // 选中事件组时，每格头上一个编号，和侧栏列表、路线的先后一致
+    nos = sel && sel.group ? board.groupCells(sel.group).map((d, i) => ({ d, n: i + 1, me: d.event.id === sel.eventId })) : [];
+    box.innerHTML = nos.map(l => `<span class="lab seq${l.me ? ' me' : ''}">${l.n}</span>`).join('')
+      + years.map(l => `<span class="lab yr${l.edge ? ' edge' : ''}">${esc(l.text)}</span>`).join('')
       + pds.map(l => `<span class="lab pd">${esc(l.name)}<small>${esc(l.span)}</small></span>`).join('')
       + regs.map(l => `<span class="lab rg" style="color:${ink(l.r)}"></span>`).join('');
-    const spans = box.querySelectorAll('.lab');
-    years.forEach((l, i) => { l.el = spans[i]; });
-    pds.forEach((l, i) => { l.el = spans[years.length + i]; });
-    regs.forEach((l, i) => { l.el = spans[years.length + pds.length + i]; l.text = ''; });
+    const spans = [...box.querySelectorAll('.lab')];
+    nos.forEach((l, i) => { l.el = spans[i]; });
+    const rest = spans.slice(nos.length);
+    years.forEach((l, i) => { l.el = rest[i]; });
+    pds.forEach((l, i) => { l.el = rest[years.length + i]; });
+    regs.forEach((l, i) => { l.el = rest[years.length + pds.length + i]; l.text = ''; });
     placeLabels();
   }
   let raf = 0;
@@ -79,6 +85,11 @@ async function main() {
       const take = a => cellsOf(a).forEach(k => { if (!grid.has(k)) grid.set(k, []); grid.get(k).push(a); });
       const onScreen = (x, y) => x > -40 && x < w + 40 && y > -20 && y < h + 20;
       const put = (el, x, y) => { el.style.display = ''; el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; };
+      // 编号最先放、一定放（同一摞里挨得太近时上下错开一点），其他标签让着它
+      for (const l of nos) {
+        const [x, y] = board.project([l.d.x, l.d.y, board.heightOf(l.d) + 0.1]), a = [x - 10, y - 10, x + 10, y + 10];
+        take(a); put(l.el, x, y);
+      }
       for (const l of years) {
         const [x, y] = board.project(l.p), hw = 18, a = [x - hw, y - 9, x + hw, y + 9];
         if (!onScreen(x, y) || hit(a)) { l.el.style.display = 'none'; continue; }
@@ -116,19 +127,19 @@ async function main() {
   }
 
   // ---------- 选择与侧栏 ----------
-  let sel = null;
   function select(e, { fly = false } = {}) {
-    if (!e) { sel = null; board.select(null); renderSide(null); return; }
+    if (!e) { sel = null; board.select(null); renderSide(null); buildLabels(); return; }
     sel = { group: e.group || null, eventId: e.id };
     board.select(sel);
     renderSide(e);
     const cell = L.byEvent.get(e.id);
+    // 侧栏（手机上是底部抽屉）以外能看见沙盘的那块区域
+    const r = $('side').getBoundingClientRect(), wide = innerWidth > 640;
+    const box = wide ? [30, 80, r.left - 30, innerHeight - 30] : [20, 100, innerWidth - 20, r.top - 50];
     if (fly) board.flyTo(cell);
-    else {
-      // 侧栏（手机上是底部抽屉）挡住了点中的格子，就把相机移开
-      const r = $('side').getBoundingClientRect(), wide = innerWidth > 640;
-      board.showInside(cell, wide ? [20, 70, r.left - 20, innerHeight - 20] : [20, 70, innerWidth - 20, r.top - 20]);
-    }
+    else if (e.group) board.frame(board.groupCells(e.group), box);   // 有事件组：整组都放进画面
+    else board.showInside(cell, box);
+    buildLabels();
   }
   function renderSide(e) {
     const side = $('side');
@@ -143,9 +154,9 @@ async function main() {
       <p>${esc(e.text)}</p>
       ${src.length ? `<p class="src">出处：${src.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>` : esc(s.name)).join('；')}</p>` : '<p class="src">出处：暂无</p>'}`;
     if (e.group) {
-      const mates = current.filter(x => x.group === e.group).sort((a, b) => a.year - b.year || (a.month ?? 13) - (b.month ?? 13));
-      h += `<h3>${esc(groupName.get(e.group))} · ${mates.length} 件</h3><ol class="group">${mates.map(x =>
-        `<li><button data-id="${esc(x.id)}"${x.id === e.id ? ' aria-current="true"' : ''}><b>${x.year}${x.month ? '.' + x.month : ''}</b> ${esc(x.title)}<small>${esc(regionName.get(x.region))}</small></button></li>`).join('')}</ol>`;
+      const mates = board.groupCells(e.group).map(d => d.event);
+      h += `<h3>${esc(groupName.get(e.group))} · ${mates.length} 件</h3><ol class="group">${mates.map((x, i) =>
+        `<li><button data-id="${esc(x.id)}"${x.id === e.id ? ' aria-current="true"' : ''}><i class="seq">${i + 1}</i><b>${x.year}${x.month ? '.' + x.month : ''}</b> ${esc(x.title)}<small>${esc(regionName.get(x.region))}</small></button></li>`).join('')}</ol>`;
     }
     side.innerHTML = h;
     side.querySelector('.close').onclick = () => select(null);

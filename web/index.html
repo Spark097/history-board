@@ -19,6 +19,8 @@
     text-shadow:0 0 3px var(--paper),0 0 3px var(--paper),0 0 6px var(--paper); will-change:transform; }
   .lab.yr { font-size:13px; margin:-10px 0 0 -18px; width:36px; text-align:center; color:#4a463d; }
   .lab.yr.edge { color:var(--ink); }
+  .lab.seq { translate:-50% -50%; min-width:18px; height:18px; padding:0 4px; box-sizing:border-box; border-radius:9px; background:#1b1f27; color:#fff; font-size:11px; font-weight:700; line-height:18px; text-align:center; box-shadow:0 0 0 2px #fff; z-index:2; }
+  .lab.seq.me { background:#fff; color:#1b1f27; box-shadow:0 0 0 2px #1b1f27; }
   .lab.pd { font-size:12px; font-weight:600; color:#3d382f; translate:-50% -50%; white-space:nowrap; text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 2px var(--bg); }
   .lab.pd small { display:none; font-weight:400; color:#6b6457; margin-left:3px; }
   .lab.pd.full small { display:inline; }
@@ -44,6 +46,8 @@
   #side ol button:focus-visible { outline:2px solid #3d4a5c; }
   #side ol b { font-variant-numeric:tabular-nums; font-weight:600; margin-right:4px; }
   #side ol small { color:var(--dim); margin-left:6px; }
+  #side ol i.seq { display:inline-block; min-width:18px; height:18px; margin-right:6px; border-radius:9px; background:#1b1f27; color:#fff; font:700 11px/18px sans-serif; text-align:center; font-style:normal; }
+  #side ol button[aria-current] i.seq { background:#fff; color:#1b1f27; box-shadow:inset 0 0 0 2px #1b1f27; }
   .deck-tip { background:var(--ink) !important; color:#fff !important; font:13px "Noto Sans SC",sans-serif !important; padding:4px 8px !important; border-radius:5px; }
   #msg { position:fixed; z-index:5; top:50%; left:50%; transform:translate(-50%,-50%); background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 18px; }
   @media (max-width: 640px) {
