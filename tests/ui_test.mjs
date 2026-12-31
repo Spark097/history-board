@@ -67,6 +67,27 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   ok(pdTotal > 0 && pdShown >= pdTotal - 1, `桌面：时期名只显示了 ${pdShown}/${pdTotal} 个`);
   console.log(`桌面首屏：时期名显示 ${pdShown}/${pdTotal} 个`);
 
+  // 图例：点一个区域，这个区域的格子全部抬起、其余不抬；再点一下取消；类别同理
+  for (const key of ['region', 'kind']) {
+    const btn = page.locator(`#legend button[data-${key}]`).first(), id = await btn.getAttribute(`data-${key}`);
+    await btn.click();
+    await page.waitForTimeout(400);
+    const r = await page.evaluate(([key, id]) => {
+      const cs = __app.layout.cells.filter(c => c.event);
+      return { n: cs.filter(c => c.event[key] === id).length, up: cs.filter(c => c.event[key] === id).every(c => __board.heightOf(c) > 0.5), rest: cs.filter(c => c.event[key] !== id).every(c => __board.heightOf(c) < 0.5) };
+    }, [key, id]);
+    ok(r.n > 0 && r.up && r.rest, `桌面：图例点了 ${key}=${id}，抬起的格子不对`);
+    ok(await btn.getAttribute('aria-pressed') === 'true', `桌面：图例按钮 ${id} 没显示按下`);
+    if (key === 'region') await page.screenshot({ path: shots + 'desktop-legend.png' });
+    await btn.click();
+    await page.waitForTimeout(300);
+    ok(await page.evaluate(() => __app.layout.cells.every(c => !c.event || __board.heightOf(c) < 0.5)), `桌面：再点图例 ${id} 没有取消高亮`);
+  }
+  // 环不能被图例挡住
+  const legendRight = await page.$eval('#legend', e => e.getBoundingClientRect().right);
+  const ringLeft = await page.evaluate(() => Math.min(...__app.layout.cells.map(c => __board.project([c.x, c.y, 0])[0])));
+  ok(ringLeft > legendRight, `桌面：环的左边（${ringLeft | 0}px）被图例（右边 ${legendRight | 0}px）挡住`);
+
   // 点 1848 年 "巴黎二月革命"（c19 里的 e049）：先找到格子的屏幕位置
   const target = await page.evaluate(() => {
     const L = __app.layout, e = __app.events.find(x => x.year === 1848 && x.group);

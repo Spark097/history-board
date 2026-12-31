@@ -38,6 +38,7 @@ async function main() {
     board.setLayout(L);
     buildLabels();
     $('stat').textContent = `${current.length} 件 · 最高一摞 ${L.maxStack} 件`;
+    renderLegend();
   }
 
   // ---------- 标签层：HTML，跟着相机投影，模型挡不住 ----------
@@ -118,16 +119,40 @@ async function main() {
     });
   }
 
+  // ---------- 图例：区域和类别，点一下把这一类全部亮出来，再点一下取消 ----------
+  const ui = { legend: $('legend') };
+  function renderLegend() {
+    const n = (key, id) => current.filter(e => e[key] === id).length;
+    const on = (key, id) => (sel && sel[key] === id ? 'true' : 'false');
+    const regs = pack.regions.map(r => ({ r, c: n('region', r.id) })).filter(x => x.c);
+    const kinds = pack.kinds.map(k => ({ k, c: n('kind', k.id) })).filter(x => x.c);
+    ui.legend.innerHTML = `<h3>区域</h3><p>颜色 = 发生地</p>`
+      + regs.map(({ r, c }) => `<button data-region="${esc(r.id)}" aria-pressed="${on('region', r.id)}"><i style="background:rgb(${darken(regionBase(r)).join(',')})"></i><span>${esc(r.name)}</span><small>${c}</small></button>`).join('')
+      + `<h3>类别</h3><p>棋子形状 = 哪一类事</p>`
+      + kinds.map(({ k, c }) => `<button data-kind="${esc(k.id)}" aria-pressed="${on('kind', k.id)}"><img src="${esc(base + k.art)}" alt=""><span>${esc(k.name)}</span><small>${c}</small></button>`).join('');
+    ui.legend.querySelectorAll('button').forEach(b => {
+      b.onclick = () => {
+        const key = b.dataset.region ? 'region' : 'kind', id = b.dataset[key];
+        pick(sel && sel[key] === id ? null : { [key]: id });
+      };
+    });
+  }
+  // 图例选中：只换高亮，不动镜头、不开侧栏
+  function pick(p) {
+    sel = p; board.select(p); renderSide(null); renderLegend(); buildLabels();
+  }
+
   // ---------- 选择与侧栏 ----------
   function select(e, { fly = false } = {}) {
-    if (!e) { sel = null; board.select(null); renderSide(null); buildLabels(); return; }
+    if (!e) { pick(null); return; }
     sel = { group: e.group || null, eventId: e.id };
+    renderLegend();
     board.select(sel);
     renderSide(e);
     const cell = L.byEvent.get(e.id);
     // 侧栏（手机上是底部抽屉）以外能看见沙盘的那块区域
     const r = $('side').getBoundingClientRect(), wide = innerWidth > 640;
-    const box = wide ? [30, 80, r.left - 30, innerHeight - 30] : [20, 100, innerWidth - 20, r.top - 50];
+    const box = wide ? [ui.legend.getBoundingClientRect().right + 30, 80, r.left - 30, innerHeight - 30] : [20, 100, innerWidth - 20, r.top - 50];
     if (fly) board.flyTo(cell);
     else if (e.group) board.frame(board.groupCells(e.group), box);   // 有事件组：整组都放进画面
     else board.showInside(cell, box);
@@ -160,11 +185,15 @@ async function main() {
   $('t-ticks').onchange = ev => board.toggle('ticks', ev.target.checked);
   $('t-borders').onchange = ev => board.toggle('borders', ev.target.checked);
   $('t-periods').onchange = ev => { board.toggle('periods', ev.target.checked); buildLabels(); };
-  $('t-test').onchange = () => { build(); if (sel && !L.byEvent.has(sel.eventId)) select(null); };
+  $('t-test').onchange = () => { build(); if (sel && sel.eventId && !L.byEvent.has(sel.eventId)) select(null); };
   $('reset').onclick = () => board.reset();
   let wasPortrait = portrait();
   addEventListener('resize', () => { if (portrait() !== wasPortrait) { wasPortrait = portrait(); build(); } else placeLabels(); });
 
+  // 告诉引擎界面挡住了哪几条边，"整个环"就摆在剩下的地方
+  const setInsets = () => board.setInsets(innerWidth > 640 ? { left: 190, top: 62 } : { left: 8, top: 92 });
+  setInsets();
+  addEventListener('resize', setInsets);
   build();
   window.__app = { pack, get events() { return current; }, get layout() { return L; }, select: id => select(current.find(x => x.id === id), { fly: false }) };
   board.artReady.then(() => document.body.classList.add('ready'));  // 棋子底座上好色再算就绪

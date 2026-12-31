@@ -16,8 +16,9 @@ export function hsl(h, s, l) {
 export const regionBase = r => hsl(r.hue, r.sat ?? 0.5, r.light ?? 0.62);
 export const lighten = c => c.map(v => Math.round(v + (255 - v) * 0.38));
 export const darken = c => c.map(v => Math.round(v * 0.78));
-// 选中一组时，其余格子去饱和、调暗约 40%
-export const dimmed = c => { const g = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11; return c.map(v => Math.round((v * 0.4 + g * 0.6) * 0.6)); };
+// 有高亮时，其余格子去饱和、褪向纸色，让亮着的跳出来
+const PAPER = [243, 239, 228];
+export const dimmed = c => { const g = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11; return c.map((v, i) => Math.round((v * 0.2 + g * 0.8) * 0.35 + PAPER[i] * 0.65)); };
 
 export function createBoard({ parent, pack, packBase, onSelect, onView }) {
   const { Deck, OrbitView, PolygonLayer, IconLayer, PathLayer, LightingEffect, AmbientLight, DirectionalLight, LinearInterpolator } = window.deck;
@@ -52,10 +53,12 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
   });
   const view = new OrbitView({ id: 'orbit', orbitAxis: 'Z', fovy: 35 });
 
-  // 选中：{ group, eventId }。被选中的格子 = 同组全部，或没有组时就这一格
+  // 选中：{ group, eventId }、{ region } 或 { kind }。被选中的格子 = 同组全部，或没有组时就这一格
   const lit = cell => {
     const s = state.sel, e = cell.event;
     if (!s || !e) return false;
+    if (s.region) return e.region === s.region;   // 图例里点了一个区域
+    if (s.kind) return e.kind === s.kind;         // 图例里点了一类棋子
     return s.group ? e.group === s.group : e.id === s.eventId;
   };
   const heightOf = cell => (cell.road ? H_ROAD : lit(cell) ? H_LIFT : H_EVENT);
@@ -125,7 +128,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       ...periodLayers(),
       new PathLayer({ id: 'decades', data: data.decades, visible: state.ticks, getPath: d => d.path, getColor: [70, 62, 52], getWidth: 1.5, widthUnits: 'pixels' }),
       new IconLayer({
-        id: 'models', data: data.icons, pickable: true, billboard: true, sizeUnits: 'common', sizeMinPixels: 26, sizeMaxPixels: 220,
+        id: 'models', data: data.icons, pickable: true, billboard: true, sizeUnits: 'common', sizeMinPixels: 40, sizeMaxPixels: 220,
         parameters: { depthCompare: 'always' },  // 贴图底部会伸进格子顶面，不做深度遮挡，免得被切掉一截
         getPosition: d => [d.cell.x, d.cell.y, heightOf(d.cell) + 0.02],
         getIcon: d => ({ url: d.url, id: d.key, width: 256, height: 256, anchorY: 236 }),
@@ -159,22 +162,29 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     onView && onView();
   }
 
-  // 按包围盒算出"整个环装进画面"的缩放值（含俯仰造成的透视）
-  const center = () => { const b = state.L.bounds; return [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2, 0]; };
-  function fitZoom(rotationX = 48, rotationOrbit = 0) {
+  // 一堆点在屏幕上 box=[x0,y0,x1,y1] 里装得下的最大缩放（在 lo..hi 之间），以及让它们落在 box 正中的相机中心
+  function fitBox(pts, box, lo, hi, vs) {
+    const [w, h] = state.size, bw = box[2] - box[0], bh = box[3] - box[1];
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const c = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, 0];
+    const vpAt = zoom => view.makeViewport({ width: w, height: h, viewState: { ...vs, target: c, zoom } });
+    const ext = vp => { const q = pts.map(p => vp.project(p)), qx = q.map(p => p[0]), qy = q.map(p => p[1]); return [Math.min(...qx), Math.min(...qy), Math.max(...qx), Math.max(...qy)]; };
+    const fits = zoom => { const e = ext(vpAt(zoom)); return e[2] - e[0] <= bw && e[3] - e[1] <= bh; };
+    for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; fits(m) ? (lo = m) : (hi = m); }
+    const vp = vpAt(lo), e = ext(vp);
+    const a = vp.unproject([(e[0] + e[2]) / 2, (e[1] + e[3]) / 2], { targetZ: 0 }), b = vp.unproject([(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], { targetZ: 0 });
+    return { zoom: lo, target: [c[0] + a[0] - b[0], c[1] + a[1] - b[1], 0] };
+  }
+  // 整个环装进画面（扣掉界面挡住的边：insets 由界面告诉引擎）
+  const home = { rotationX: 48, rotationOrbit: 0 };
+  let insets = { left: 8, top: 62, right: 8, bottom: 8 };
+  function fitHome() {
     const [w, h] = state.size, b = state.L.bounds, m = 1.5;  // 留一点边给区域名
     const corners = [];
     for (const x of [b.minX - m, b.maxX + m]) for (const y of [b.minY - m, b.maxY + m]) for (const z of [0, H_LIFT]) corners.push([x, y, z]);
-    const target = center(), top = w <= 640 ? 92 : 62;
-    const fits = zoom => {
-      const vp = view.makeViewport({ width: w, height: h, viewState: { target, zoom, rotationX, rotationOrbit } });
-      return corners.every(p => { const [px, py] = vp.project(p); return px >= 8 && px <= w - 8 && py >= top && py <= h - 8; });
-    };
-    let lo = -4, hi = MAX_ZOOM;
-    for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; fits(mid) ? (lo = mid) : (hi = mid); }
-    return lo;
+    return fitBox(corners, [insets.left, insets.top, w - insets.right, h - insets.bottom], -4, MAX_ZOOM, home);
   }
-  function refit() { state.fitZoom = fitZoom(); }
+  function refit() { const f = fitHome(); state.fitZoom = f.zoom; state.home = f.target; }
 
   const api = {
     deck: deckgl,
@@ -201,27 +211,13 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     frame(cells, box) {
       if (!cells.length) return;
       const pts = cells.flatMap(d => [[d.x - R, d.y - R, 0], [d.x + R, d.y + R, H_LIFT + 2]]);
-      const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-      const c = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, 0];
-      const [w, h] = state.size, bw = box[2] - box[0], bh = box[3] - box[1];
-      const spread = zoom => {
-        const vp = view.makeViewport({ width: w, height: h, viewState: { ...state.view, target: c, zoom } });
-        const q = pts.map(p => vp.project(p)), qx = q.map(p => p[0]), qy = q.map(p => p[1]);
-        return Math.max(...qx) - Math.min(...qx) <= bw && Math.max(...qy) - Math.min(...qy) <= bh;
-      };
       // 取装得下的最大缩放，但不超过"刚好看清棋子"的程度
-      let lo = state.fitZoom - 0.5, hi = Math.max(lo, Math.log2(MODEL_MIN_PX * 2.2 / R));
-      for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; spread(m) ? (lo = m) : (hi = m); }
-      const zoom = lo;
-      // 让这组格子的中心落在 box 中间
-      const vp = view.makeViewport({ width: w, height: h, viewState: { ...state.view, target: c, zoom } });
-      const q = pts.map(p => vp.project(p)), mid = [(Math.min(...q.map(p => p[0])) + Math.max(...q.map(p => p[0]))) / 2, (Math.min(...q.map(p => p[1])) + Math.max(...q.map(p => p[1]))) / 2];
-      const want = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
-      const a = vp.unproject(mid, { targetZ: 0 }), b = vp.unproject(want, { targetZ: 0 });
-      setView({ ...state.view, zoom, target: [c[0] + a[0] - b[0], c[1] + a[1] - b[1], 0] }, true);
+      const lo = state.fitZoom - 0.5, f = fitBox(pts, box, lo, Math.max(lo, Math.log2(MODEL_MIN_PX * 2.2 / R)), state.view);
+      setView({ ...state.view, ...f }, true);
     },
+    setInsets(v) { insets = { ...insets, ...v }; if (state.L) { refit(); if (!state.moved) this.reset(false); } },
     toggle(name, on) { state[name] = on; deckgl.setProps({ layers: layers() }); },
-    reset(animate = true) { if (animate) state.moved = false; setView({ target: center(), zoom: state.fitZoom, rotationX: 48, rotationOrbit: 0 }, animate); },
+    reset(animate = true) { if (animate) state.moved = false; setView({ ...home, target: state.home, zoom: state.fitZoom }, animate); },
     flyTo(cell) {
       setView({ ...state.view, target: [cell.x, cell.y, 0], zoom: Math.max(state.view.zoom, Math.log2(MODEL_MIN_PX * 1.6 / R)) }, true);
     },
