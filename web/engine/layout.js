@@ -262,7 +262,14 @@ export function discLayout(pack, events) {
     (pack.strands || []).forEach((st, i) => { const p = pol(RMAX + 1.2, s.a0 + (s.a1 - s.a0) * (i + 0.5) / n); strandLabels.push({ region: s.region, strand: st.id, name: st.name, x: p.x, y: p.y }); });
   }
   const clusters = [];
-  for (const s of sectors) for (const rr of [RMAX + (split.has(s.region) ? 4.2 : 2.6), R0 - 2.2]) { const p = pol(rr, (s.a0 + s.a1) / 2); clusters.push({ year: null, region: s.region, cells: lanes.find(l => l.region === s.region).cells, spots: [p] }); }
+  // 每个扇形两个区域名：外沿一个、圆心洞边一个；各备几个候选位置（扇形中线和两侧、离边远一点近一点），压到棋子就换下一个
+  for (const s of sectors) {
+    const mid = (s.a0 + s.a1) / 2, w = s.a1 - s.a0, cells = lanes.find(l => l.region === s.region).cells;
+    const out = RMAX + (split.has(s.region) ? 4.2 : 2.6);
+    const outer = [out, out - 1.4].flatMap(rr => [0, -0.3, 0.3].map(f => pol(rr, mid + f * w)));
+    const inner = [R0 - 2.2, R0 - 3.6].flatMap(rr => [0, -0.3, 0.3, -0.45, 0.45].map(f => pol(rr, mid + f * w))).filter(p => Math.hypot(p.x, p.y) > 2);
+    clusters.push({ year: null, region: s.region, cells, spots: outer }, { year: null, region: s.region, cells, spots: inner });
+  }
   const yearMark = c => { const p = pol(rad[c], roadTh); return { x: p.x, y: p.y }; };   // 路面中心；界面按路在屏幕上的方向把字推到路的一侧
   // 时期：缺口里贴着年份路右侧的直条，从 from 年那一圈到 to 年那一圈；lane 0 最靠路，往右一道一道排。
   // 名字写在条子右边（左对齐），全景只写名字

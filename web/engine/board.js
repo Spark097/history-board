@@ -111,14 +111,18 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     ];
   }
 
-  // 有高亮时只画路面和亮着的格子，其余格子、棋子都不画
+  // 有高亮时：路面和亮着的格子照常画；其余的压平、褪成很淡的一层（看得见别国同期有什么，但不抢眼）
   const shown = (list, cellOf) => (state.sel ? list.filter(d => { const c = cellOf(d); return c.road || lit(c); }) : list);
+  const dimmed = (list, cellOf) => (state.sel ? list.filter(d => { const c = cellOf(d); return !c.road && !lit(c); }) : []);
+  const DIM_CELL = 40, DIM_PIECE = 26, DIM_LANE = 45;   // 褪掉的格子、棋子的不透明度（0–255）
   function layers() {
     const trig = [state.sel];
     return [
       // 车道底色：一个区域一圈，淡淡的区域色；图例点了区域时只留那一圈
-      new PolygonLayer({ id: 'lanes', data: state.sel && state.sel.region ? data.lanes.filter(l => l.region === state.sel.region) : data.lanes,
-        getPolygon: d => d.polygon, getFillColor: d => [...pale(colors.get(d.region)), 150], stroked: false, updateTriggers: { getFillColor: trig } }),
+      new PolygonLayer({ id: 'lanes', data: data.lanes,
+        getPolygon: d => d.polygon, getFillColor: d => [...pale(colors.get(d.region)), state.sel && !(state.sel.region === d.region) ? DIM_LANE : 150], stroked: false, updateTriggers: { getFillColor: trig } }),   // 有高亮时扇形底色一律褪掉（图例点了国家时那一国除外），几种选法淡得一样
+      new PolygonLayer({ id: 'hex-dim', data: dimmed(data.cells, d => d), getPolygon: d => d.poly, extruded: false, pickable: true,
+        getFillColor: d => [...pale(colors.get(d.region)), DIM_CELL], stroked: false, updateTriggers: { getFillColor: trig } }),
       new PolygonLayer({
         id: 'hex', data: shown(data.cells, d => d), getPolygon: d => d.poly, extruded: true, wireframe: true,
         getElevation: heightOf, getFillColor: colorOf, getLineColor: lineColor(), lineWidthMinPixels: 1, pickable: true,
@@ -140,6 +144,12 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
         : state.sel.group ? [...new Set(state.L.cells.filter(c => c.event && lit(c)).map(c => c.year))].map(y => state.L.yearRing(y)).filter(Boolean) : [],
         getPath: d => d.map(([x, y]) => [x, y, 0.05]), getColor: [27, 31, 39, 160], getWidth: 2.5, widthUnits: 'pixels' }),
       new PathLayer({ id: 'decades', data: data.decades, visible: state.ticks, getPath: d => d.path, getColor: [70, 62, 52], getWidth: 1.5, widthUnits: 'pixels' }),
+      new IconLayer({
+        id: 'models-dim', data: dimmed(data.icons || [], d => d.cell), pickable: true, billboard: true, sizeUnits: 'common', sizeMinPixels: 40, sizeMaxPixels: 220,
+        parameters: { depthCompare: 'always' },
+        getPosition: d => [d.cell.x, d.cell.y, H_ROAD], getIcon: d => ({ url: d.url, id: d.key, width: 256, height: 256, anchorY: 236 }),
+        getSize: 2.2, getColor: [235, 230, 220, DIM_PIECE],   // 略压暗一点，红旗褪成灰粉，不抢眼 updateTriggers: { getIcon: tinted.size },
+      }),
       new IconLayer({
         id: 'models', data: shown(data.icons, d => d.cell), pickable: true, billboard: true, sizeUnits: 'common', sizeMinPixels: 40, sizeMaxPixels: 220,
         parameters: { depthCompare: 'always' },  // 贴图底部会伸进格子顶面，不做深度遮挡，免得被切掉一截
