@@ -155,7 +155,8 @@ async function main() {
     // 侧栏（手机上是底部抽屉）以外能看见沙盘的那块区域
     const r = $('side').getBoundingClientRect(), wide = innerWidth > 640;
     const box = wide ? [ui.legend.getBoundingClientRect().right + 30, 80, r.left - 30, innerHeight - 30] : [20, 100, innerWidth - 20, r.top - 50];
-    if (fly) board.flyTo(cell);
+    if (L.mode === 'disc' && !fly) board.reset();                  // 圆盘一屏就是全部：点开一组不放大，看那一圈
+    else if (fly) board.flyTo(cell);
     else if (e.group) board.frame(board.groupCells(e.group), box);   // 有事件组：整组都放进画面
     else board.showInside(cell, box);
     buildLabels();

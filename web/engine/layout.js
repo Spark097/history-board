@@ -190,18 +190,38 @@ export function discLayout(pack, events) {
   for (const list of by.values()) list.sort(sort);
   const count = new Map();
   for (const e of events) count.set(e.region, (count.get(e.region) || 0) + 1);
-  // 半径：圆心留洞；有事件的年份 2 格宽，空年份 0.45
-  const R0 = 9, rad = [];
-  let r = R0;
-  for (let c = 0; c < ncol; c++) { const full = by.has(y0 + c); r += full ? 1.0 : 0.225; rad.push(r); r += full ? 1.0 : 0.225; }
-  const RMAX = r;
-  // 扇形：缺口 WEDGE 留给年份路和时期；其余按事件数分（每个区域至少一份底）
-  const WEDGE = 0.55, regs = pack.regions.filter(x => count.has(x.id));
-  const w = regs.map(x => 4 + count.get(x.id)), tot = w.reduce((a, b) => a + b, 0);
+  // 半径：圆心留洞；有事件的年份那一圈按事件数加厚（事件多的年份把后面的圈往外推，早期密集的几年就摊得开），空年份只占一小段
+  const WEDGE = 0.55, A = 2 * Math.PI - WEDGE, PITCH = 2.1;   // PITCH：同一圈上相邻两颗棋子沿圆周的距离
+  const regs = pack.regions.filter(x => count.has(x.id));
+  const perYear = new Map();                         // 年份 → (区域 → 件数)
+  for (const e of events) { if (!perYear.has(e.year)) perYear.set(e.year, new Map()); const m = perYear.get(e.year); m.set(e.region, (m.get(e.region) || 0) + 1); }
+  const radii = R0 => {
+    const rad = []; let r = R0;
+    for (let c = 0; c < ncol; c++) { const n = (by.get(y0 + c) || []).length, t = n ? 1.45 + 0.3 * n : 0.45; r += t / 2; rad.push(r); r += t / 2; }
+    return { rad, RMAX: r };
+  };
+  // 扇形：先按事件数分；再保底，某国某年有几件，那一圈上它的弧长就要放得下几颗棋子
+  const fit = rad => {
+    const need = new Map(regs.map(x => [x.id, 0]));
+    for (const [y, m] of perYear) for (const [reg, n] of m) need.set(reg, Math.max(need.get(reg), (n * PITCH + 0.2) / rad[y - y0]));
+    const ang = new Map(), fixed = new Set();
+    for (let it = 0; it < regs.length + 1; it++) {
+      const free = regs.filter(x => !fixed.has(x.id)), left = A - [...fixed].reduce((t, id) => t + need.get(id), 0);
+      const tot = free.reduce((t, x) => t + count.get(x.id), 0);
+      let changed = false;
+      for (const x of free) { const v = left * count.get(x.id) / tot; ang.set(x.id, v); if (v < need.get(x.id)) { fixed.add(x.id); changed = true; } }
+      for (const id of fixed) ang.set(id, need.get(id));
+      if (!changed) break;
+    }
+    const sum = regs.reduce((t, x) => t + ang.get(x.id), 0);
+    return sum <= A + 1e-9 ? ang : null;               // 保底加起来超过一圈：圆心的洞要再大
+  };
+  let R0 = 20, rad, RMAX, ang;   // 圆心留洞：洞越大，最早那几圈越长
+  for (;; R0 += 1) { ({ rad, RMAX } = radii(R0)); ang = fit(rad); if (ang) break; }
   const start = Math.PI / 2 + WEDGE / 2;        // 缺口朝上（12 点方向），扇区顺时针排
   const sectors = [];
   let a = start;
-  regs.forEach((x, i) => { const span = (2 * Math.PI - WEDGE) * w[i] / tot; sectors.push({ region: x.id, a0: a, a1: a + span }); a += span; });
+  for (const x of regs) { const span = ang.get(x.id); sectors.push({ region: x.id, a0: a, a1: a + span }); a += span; }
   const secOf = new Map(sectors.map(s => [s.region, s]));
   const pol = (rr, th) => ({ x: rr * Math.cos(-th + Math.PI), y: rr * Math.sin(-th + Math.PI) });
   const at = (rr, th) => { const p = pol(rr, th); const nx = p.x / rr, ny = p.y / rr; return { x: p.x, y: p.y, nx, ny, tx: -ny, ty: nx, rot: Math.atan2(nx, -ny) }; };
@@ -216,7 +236,7 @@ export function discLayout(pack, events) {
     const per = new Map();
     for (const e of ev) { if (!per.has(e.region)) per.set(e.region, []); per.get(e.region).push(e); }
     for (const [reg, list] of per) {
-      const s = secOf.get(reg), mid = (s.a0 + s.a1) / 2, gap = 2.05 / rad[c];   // 沿圆周隔 2.05
+      const s = secOf.get(reg), mid = (s.a0 + s.a1) / 2, gap = PITCH / rad[c];
       list.forEach((e, k) => {
         const th = mid + (k - (list.length - 1) / 2) * gap;
         const cell = { c, r: k + 1, ...at(rad[c], th), year, road: false, event: e, region: reg };
@@ -248,7 +268,9 @@ export function discLayout(pack, events) {
   const ext = RMAX + 4;
   const bounds = { minX: -ext, maxX: ext, minY: -ext, maxY: ext };
   const cellAt = (year, k = 1) => (year < y0 || year > y1 ? null : at(rad[year - y0], roadTh));
-  return { cells, byEvent, stacks, clusters, lanes, maxRow: 0, periods, maxStack, ncol, y0, y1, portrait: false, bounds, center: [0, 0], cellAt, slot: null, yearMark, track: null, tilt: 30 };
+  return { cells, byEvent, stacks, clusters, lanes, maxRow: 0, periods, maxStack, ncol, y0, y1, portrait: false, bounds, center: [0, 0], cellAt, slot: null, yearMark, track: null, tilt: 62, mode: 'disc',
+    // 某一年那一圈（高亮时画一道亮圈，同一年的事一眼连成一圈）
+    yearRing: year => { if (year < y0 || year > y1) return null; const rr = rad[year - y0], out = []; for (let k = 0; k <= 96; k++) { const p = pol(rr, k / 96 * 2 * Math.PI); out.push([p.x, p.y]); } return out; } };
 }
 
 // 测试数据：可复现的随机事件，用来测容量。种子 7，Park–Miller 随机数；

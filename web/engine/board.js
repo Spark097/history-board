@@ -130,6 +130,9 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       }),
       // 时期带：画在地面上，中性色（颜色只表示区域）
       ...periodLayers(),
+      // 圆盘：高亮的格子所在的年份各画一道亮圈
+      new PathLayer({ id: 'year-rings', data: state.sel && state.L && state.L.yearRing ? [...new Set(state.L.cells.filter(c => c.event && lit(c)).map(c => c.year))].map(y => state.L.yearRing(y)).filter(Boolean) : [],
+        getPath: d => d.map(([x, y]) => [x, y, 0.05]), getColor: [27, 31, 39, 160], getWidth: 2.5, widthUnits: 'pixels' }),
       new PathLayer({ id: 'decades', data: data.decades, visible: state.ticks, getPath: d => d.path, getColor: [70, 62, 52], getWidth: 1.5, widthUnits: 'pixels' }),
       new IconLayer({
         id: 'models', data: shown(data.icons, d => d.cell), pickable: true, billboard: true, sizeUnits: 'common', sizeMinPixels: 40, sizeMaxPixels: 220,
