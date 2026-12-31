@@ -290,7 +290,7 @@ export function discLayout(pack, events) {
 // 把 events.json 里的几道合成一张表：事件照旧；问题、思想（pack.strands 里带 list 的道）加上 strand 和棋子类别
 export function items(pack, data) {
   const out = data.events.slice();
-  for (const s of pack.strands || []) if (s.list) for (const x of data[s.list] || []) out.push({ ...x, strand: s.id, kind: s.kind, group: null });
+  for (const s of pack.strands || []) if (s.list) for (const x of data[s.list] || []) out.push({ ...x, strand: s.id, kind: s.kind, group: x.group ?? null });   // 著作也能属于一个事件组（如 1848 年革命）
   return out;
 }
 

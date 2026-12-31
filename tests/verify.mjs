@@ -61,6 +61,7 @@ for (const id of dirs) {
     if (!R.has(x.region)) bad(id, `${at}：区域 ${x.region} 不在 pack.json 里`);
     if (!Number.isInteger(x.year) || x.year < y0 || x.year > y1) bad(id, `${at}：年份 ${x.year} 超出 ${y0}–${y1}`);
     if (!x.title) bad(id, `${at}：没有标题`);
+    if (x.group != null && !G.has(x.group)) bad(id, `${at}：事件组 ${x.group} 不在 pack.json 里`);
     if (typeof x.verified !== 'boolean' || !Array.isArray(x.sources)) bad(id, `${at}：缺 verified 或 sources`);
     if (x.verified === true && !x.sources.some(q => q && q.name)) bad(id, `${at}：标了已核对，但没有出处`);
     if (x.verified === false) unverified++;

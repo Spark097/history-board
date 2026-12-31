@@ -141,7 +141,7 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   ok(Math.abs(await page.evaluate(() => __board.view.rotationOrbit)) < 1, '桌面：复位后方向没有转回来');
   // 放大到能看见模型
   await page.mouse.move(target.x, target.y);
-  for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, -300); await page.waitForTimeout(150); }
+  for (let i = 0; i < 5; i++) { await page.mouse.wheel(0, -300); await page.waitForTimeout(150); }   // 盘越大，全景越小，要多滚几下
   await page.waitForTimeout(800);
   ok(await page.evaluate(() => __board.zoomedIn()), '桌面：放大后没有到放大档');
   await page.screenshot({ path: shots + 'desktop-zoomed.png' });
