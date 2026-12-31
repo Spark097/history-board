@@ -34,9 +34,10 @@ async function main() {
   let current = events;
   let L = null;
   const portrait = () => innerWidth < innerHeight;
+  let focusRegion = null;
   function build() {
     current = $('t-test').checked ? events.concat(tests) : events;
-    L = layout(pack, current, { portrait: portrait(), mode: new URLSearchParams(location.search).get('layout') || 'disc' });
+    L = layout(pack, current, { portrait: portrait(), mode: new URLSearchParams(location.search).get('layout') || 'disc', focus: focusRegion });
     board.setLayout(L);
     buildLabels();
     $('stat').textContent = `${L.y0}–${L.y1} · ${pack.regions.filter(r => current.some(e => e.region === r.id)).length} 个区域 · ${current.length} 件`;
@@ -47,7 +48,7 @@ async function main() {
   // 年份：每十年一个，写在路面朝环内一侧（环内是空的，不会和格子挤）；首尾两年也标出来。
   // 区域名：写在每一簇格子旁边的空位上；全景用单字简称，放大到能看见模型时用全名；放不下就不显示（规则四）。
   let sel = null;
-  let years = [], regs = [], pds = [], sts = [];
+  let years = [], regs = [], pds = [], sts = [], hss = [], qls = [];
   const regionOf = new Map(pack.regions.map(r => [r.id, r]));
   const ink = r => `rgb(${darken(darken(regionBase(r))).join(',')})`;
   function buildLabels() {
@@ -64,16 +65,24 @@ async function main() {
       span: `${p.cutStart ? '← ' : ''}${p.from}–${p.to}${p.cutEnd ? ' →' : ''}` })) : [];
     // 子道名（事件 / 问题 / 思想）写在扇形外沿
     sts = (L.strandLabels || []).map(t => ({ t, r: regionOf.get(t.region), p: [t.x, t.y, 0.05] }));
+    // 合流 / 分裂的说明：写在那一年的圈上（如"1871 德意志帝国"）
+    hss = (L.history || []).map(h => ({ h, text: `${h.year} ${h.label}`, p: [h.at.x, h.at.y, 0.05] }));
+    // 问题名：聚焦一个国家或选中一个问题时，写在问题那一道的中段旁边
+    qls = (L.bars || []).map(b => { const q = current.find(x => x.id === b.id); return { b, text: `${q.title} ${b.from}–${b.to}` }; });
     box.innerHTML = years.map(l => `<span class="lab yr${l.edge ? ' edge' : ''}">${esc(l.text)}</span>`).join('')
       + pds.map(l => `<span class="lab pd">${esc(l.name)}<small>${esc(l.span)}</small></span>`).join('')
       + regs.map(l => `<span class="lab rg" style="color:${ink(l.r)}"></span>`).join('')
-      + sts.map(l => `<span class="lab st" style="color:${ink(l.r)}">${esc(l.t.name)}</span>`).join('');
+      + sts.map(l => `<span class="lab st" style="color:${ink(l.r)}">${esc(l.t.name)}</span>`).join('')
+      + hss.map(l => `<span class="lab hs">${esc(l.text)}</span>`).join('')
+      + qls.map(l => `<span class="lab ql">${esc(l.text)}</span>`).join('');
     const spans = [...box.querySelectorAll('.lab')];
     const rest = spans;
     years.forEach((l, i) => { l.el = rest[i]; });
     pds.forEach((l, i) => { l.el = rest[years.length + i]; });
     regs.forEach((l, i) => { l.el = rest[years.length + pds.length + i]; l.text = ''; });
     sts.forEach((l, i) => { l.el = rest[years.length + pds.length + regs.length + i]; });
+    hss.forEach((l, i) => { l.el = rest[years.length + pds.length + regs.length + sts.length + i]; });
+    qls.forEach((l, i) => { l.el = rest[years.length + pds.length + regs.length + sts.length + hss.length + i]; });
     placeLabels();
   }
   let raf = 0;
@@ -138,9 +147,31 @@ async function main() {
         if (!onScreen(x, y) || hit(a) || onPiece(a)) { l.el.style.display = 'none'; continue; }
         take(a); put(l.el, x, y);
       }
+      for (const l of qls) {
+        const show = sel && (sel.region === l.b.region || sel.problem === l.b.id);
+        let done = false;
+        if (show) {
+          // 写在问题那一道外端的延长线上（中段两旁常有问号棋子）；压到了就往两侧错开
+          const [x0, y0] = board.project([...l.b.path[0], 0.1]), [x1, y1] = board.project([...l.b.path[1], 0.1]);
+          const n = Math.hypot(x1 - x0, y1 - y0) || 1, u = [(x1 - x0) / n, (y1 - y0) / n], v = [-u[1], u[0]];
+          const hw = l.text.length * 6 + 4, hh = 9;
+          for (const off of [0, 18, -18, 36, -36]) {
+            const [x, y] = push(x1 + v[0] * off, y1 + v[1] * off, u, hw * 2, hh * 2, 6), a = [x - hw, y - hh, x + hw, y + hh];
+            if (!onScreen(x, y) || hit(a) || onPiece(a)) continue;
+            take(a); put(l.el, x, y); done = true; break;
+          }
+        }
+        if (!done) l.el.style.display = 'none';
+      }
+      for (const l of hss) {
+        if (sel && sel.region !== l.h.region) { l.el.style.display = 'none'; continue; }   // 有选中时，只写选中国家的合流 / 分裂
+        const [x, y] = board.project(l.p), hw = l.text.length * 5.5 + 3, a = [x - hw, y - 8, x + hw, y + 8];
+        if (!onScreen(x, y) || hit(a) || onPiece(a)) { l.el.style.display = 'none'; continue; }
+        take(a); put(l.el, x, y);
+      }
       for (const l of regs) {
-        // 有高亮时，没有亮着的格子的那一簇不写区域名
-        if (sel && !l.k.cells.some(c => board.lit(c))) { l.el.style.display = 'none'; continue; }
+        // 有高亮时，没有亮着的格子的那一簇区域名变淡（不隐藏：淡掉的扇形也要认得出是哪国）
+        l.el.classList.toggle('dim', !!sel && !l.k.cells.some(c => board.lit(c)));
         const text = full ? l.r.name : (l.r.short || l.r.name);
         if (text !== l.text) { l.el.textContent = text; l.text = text; }
         const hw = (text.length * fs) / 2 + 2, hh = fs / 2 + 2;
@@ -205,15 +236,19 @@ async function main() {
   // 图例选中：只换高亮，不动镜头、不开侧栏
   function pick(p) {
     const had = document.body.classList.contains('has-side');
-    sel = p; board.select(p); renderSide(null); renderLegend(); buildLabels();
+    sel = p;
+    // 点了一个国家：它的扇形展开到一半，别的扇形压窄（盘的大小不变）；取消就恢复
+    const f = (p && p.region) || null;
+    if (f !== focusRegion) { focusRegion = f; build(); } board.select(p); renderSide(null); renderLegend(); buildLabels();
     if (had && L.mode === 'disc') { setInsets(); board.reset(); }
   }
 
   // ---------- 选择与侧栏 ----------
   function select(e, { fly = false } = {}) {
     if (!e) { pick(null); return; }
+    if (focusRegion) { focusRegion = null; build(); }
     const chain = chainOf(e);
-    sel = chain ? { eventId: e.id, chain: new Set(chain.map(x => x.id)) } : { group: e.group || null, eventId: e.id };
+    sel = chain ? { eventId: e.id, chain: new Set(chain.map(x => x.id)), problem: e.from ? e.id : null, links: linksOf(e) } : { group: e.group || null, eventId: e.id };
     renderLegend();
     board.select(sel);
     renderSide(e);
@@ -232,15 +267,49 @@ async function main() {
   const byId = id => current.find(x => x.id === id);
   const answersOf = q => current.filter(x => (x.answers || []).includes(q.id));
   const problemsFrom = e => current.filter(x => (x.from || []).includes(e.id));
+  // 问题线：引出它的事（from）、各条出路里的事和书（paths[].refs）、后来怎样（outcomeRefs）、回应它的书，
+  // 以及别国的同类问题（theme 相同）
+  const refsOf = q => [...(q.from || []), ...(q.paths || []).flatMap(p => p.refs || []), ...(q.outcomeRefs || []), ...answersOf(q).map(x => x.id)];
+  const themeMates = q => (q.theme ? current.filter(x => x.theme === q.theme && x.id !== q.id) : []);
   function chainOf(e) {
-    if (e.from) return [e, ...e.from.map(byId), ...answersOf(e)].filter(Boolean);
+    if (e.from) return [...new Set([e.id, ...refsOf(e), ...themeMates(e).map(x => x.id)])].map(byId).filter(Boolean);
     if (e.answers) { const qs = e.answers.map(byId).filter(Boolean); return [e, ...qs, ...qs.flatMap(q => (q.from || []).map(byId))].filter(Boolean); }
     return null;
   }
+  // 选中问题时画的连线：相关的事和书连到问题那一道上；同类问题之间连一道弧
+  function linksOf(e) {
+    const qs = e.from ? [e] : e.answers ? e.answers.map(byId).filter(Boolean) : [];
+    const out = [];
+    for (const q of qs) {
+      for (const id of new Set(e.from ? refsOf(q) : [e.id])) { const path = L.linkPath && L.linkPath(id, q.id); if (path) out.push({ path }); }
+      if (e.from) for (const m of themeMates(q)) { const path = L.themePath && L.themePath(q.id, m.id); if (path) out.push({ path, theme: true }); }
+    }
+    return out;
+  }
+
   const strandName = new Map((pack.strands || []).map(s => [s.id, s.name]));
   const SN = (pack.strands || []).map(s => s.name);   // 道名（如 事件 / 问题 / 思想），侧栏标题用
   const itemBtn = (x, cur) => `<li><button data-id="${esc(x.id)}"${x.id === cur ? ' aria-current="true"' : ''}><b>${x.year}</b> ${esc(x.author ? x.author + x.title : x.title)}<small>${esc(regionName.get(x.region))}</small></button></li>`;
   const listOf = (title, xs, cur) => (xs.length ? `<h3>${esc(title)}</h3><ol class="group chain">${xs.map(x => itemBtn(x, cur)).join('')}</ol>` : '');
+  // 问题卡：困境（具体人的境况）/ 出路（几条并列，各写走没走通）/ 后来怎样；另列引出它的事、别国的同类问题
+  const RESULT = { yes: '走通了', part: '走通一半', no: '没走通' };
+  const themeName = new Map((pack.themes || []).map(t => [t.id, t.name]));
+  function problemCard(e, when, src) {
+    const ids = xs => (xs || []).map(byId).filter(Boolean);
+    const others = answersOf(e).filter(w => !(e.paths || []).some(p => (p.refs || []).includes(w.id)));
+    return `<button class="close" aria-label="关闭">×</button>
+      <h2>${esc(e.title)}</h2>
+      <p class="meta">${e.year}${e.to ? '–' + e.to : ''} 年 · ${esc(regionName.get(e.region))} · ${esc(strandName.get(e.strand) || '')}</p>
+      ${e.verified ? '' : '<p class="todo">待核对</p>'}
+      <h3 class="sec">困境</h3><p class="plight">${esc(e.plight)}</p>
+      <h3 class="sec">出路</h3>
+      ${e.paths.slice().sort((a, b) => (parseInt(a.years) || 0) - (parseInt(b.years) || 0)).map(p => `<div class="path r-${esc(p.result)}"><p class="ph"><b>${esc(p.name)}</b><span class="res">${RESULT[p.result] || ''}</span></p><p class="py">${esc(p.years || '')}</p><p>${esc(p.text || '')}</p>${ids(p.refs).length ? `<ol class="group chain">${ids(p.refs).map(x => itemBtn(x)).join('')}</ol>` : ''}</div>`).join('')}
+      <h3 class="sec">后来怎样</h3><p>${esc(e.outcome)}</p>${ids(e.outcomeRefs).length ? `<ol class="group chain">${ids(e.outcomeRefs).map(x => itemBtn(x)).join('')}</ol>` : ''}
+      ${listOf(`由这些${SN[0]}引出`, ids(e.from))}
+      ${listOf(`其他回应它的${SN[2]}`, others)}
+      ${themeMates(e).length ? listOf(`别国的同类${SN[1]}（${themeName.get(e.theme) || ''}）`, themeMates(e)) : ''}
+      ${src.length ? `<p class="src">参考：${src.map(s => esc(s.name)).join('；')}（未逐条核对）</p>` : '<p class="src">出处：暂无</p>'}`;
+  }
   function renderSide(e) {
     const side = $('side');
     if (!e) { side.hidden = true; document.body.classList.remove('has-side'); return; }
@@ -253,7 +322,8 @@ async function main() {
       ${e.verified ? '' : '<p class="todo">待核对</p>'}
       <p>${esc(e.text)}</p>
       ${src.length ? `<p class="src">出处：${src.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>` : esc(s.name)).join('；')}</p>` : '<p class="src">出处：暂无</p>'}`;
-    if (e.from) h += listOf(`由这些${SN[0]}引出`, e.from.map(byId).filter(Boolean)) + listOf(`回应它的${SN[2]}`, answersOf(e));
+    if (e.paths) h = problemCard(e, when, src);
+    else if (e.from) h += listOf(`由这些${SN[0]}引出`, e.from.map(byId).filter(Boolean)) + listOf(`回应它的${SN[2]}`, answersOf(e));
     else if (e.answers) { const qs = e.answers.map(byId).filter(Boolean); h += listOf(`回应的${SN[1]}`, qs) + listOf(`${SN[1]}由这些${SN[0]}引出`, qs.flatMap(q => (q.from || []).map(byId)).filter(Boolean)); }
     else if (problemsFrom(e).length) h += listOf(`引出的${SN[1]}`, problemsFrom(e));
     if (e.group) {

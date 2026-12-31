@@ -144,12 +144,22 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
         getPath: d => d.path.map(([x, y]) => [x, y, 0.03]), getColor: [...LINE, 70], getWidth: 1.5, widthUnits: 'pixels' }),
       // 时期带：画在地面上，中性色（颜色只表示区域）
       ...periodLayers(),
+      // 合流 / 分裂：扇形里的细线（几道线收成一点 = 合流，一点分出几道 = 分裂）
+      new PathLayer({ id: 'history', data: (state.L && state.L.history || []).flatMap(h => h.lines.map(path => ({ h, path }))), getPath: d => d.path.map(([x, y]) => [x, y, 0.035]),
+        getColor: d => [...LINE, state.sel && !(state.sel.region === d.h.region) ? 40 : 150], getWidth: 1.5, widthUnits: 'pixels', updateTriggers: { getColor: trig } }),
+      // 问题持续的时段：一道区域色的线，从起始年到 to 那一年
+      new PathLayer({ id: 'bars', data: data.bars || [], getPath: d => d.path.map(([x, y]) => [x, y, 0.06]), pickable: true,
+        getColor: d => { const c = colors.get(d.region), on = !state.sel || lit(d); return [...c.map(v => Math.min(255, v + 40)), on ? 230 : 50]; },
+        getWidth: d => (state.sel && state.sel.problem === d.id ? 7 : 4), widthUnits: 'pixels', capRounded: true, updateTriggers: { getColor: trig, getWidth: trig } }),
+      // 选中问题时：相关的事件、书沿着自己那一年的圈连到问题那一道上；跨国的同类问题之间连一道弧
+      new PathLayer({ id: 'links', data: (state.sel && state.sel.links) || [], getPath: d => d.path.map(([x, y]) => [x, y, 0.07]),
+        getColor: d => (d.theme ? [...LINE, 235] : [...LINE, 140]), getWidth: d => (d.theme ? 3 : 1.4), widthUnits: 'pixels', parameters: { depthTest: false } }),   // 中性色（金色只给选中的年份圈）
       // 十年一道同心圆（全景也画），关键年份加粗
       new PathLayer({ id: 'rings', data: data.rings, visible: state.ticks, getPath: d => d.path.map(([x, y]) => [x, y, 0.04]),
         getColor: d => (d.key ? [...LINE, 200] : [...LINE, 60]), getWidth: d => (d.key ? 3 : 1), parameters: { depthTest: false }, widthUnits: 'pixels' }),
       // 圆盘：点开一组时，这组事件所在的年份各画一道圈（按国家、按类别高亮时不画，圈太多）
       new PathLayer({ id: 'year-rings', data: !(state.sel && state.L && state.L.yearRing) ? [] : state.sel.period ? [state.sel.from, state.sel.to].map(y => state.L.yearRing(Math.max(state.L.y0, Math.min(state.L.y1, y)))).filter(Boolean)   // 时期：起止两道圈
-        : (state.sel.group || state.sel.chain) ? [...new Set(state.L.cells.filter(c => c.event && lit(c)).map(c => c.year))].map(y => state.L.yearRing(y)).filter(Boolean) : [],
+        : state.sel.group ? [...new Set(state.L.cells.filter(c => c.event && lit(c)).map(c => c.year))].map(y => state.L.yearRing(y)).filter(Boolean) : [],
         getPath: d => d.map(([x, y]) => [x, y, 0.05]), getColor: [255, 212, 121, 255], getWidth: 4, widthUnits: 'pixels', parameters: { depthTest: false } }),   // 金色细圈（红色留给旗子）
       new PathLayer({ id: 'decades', data: data.decades, visible: state.ticks, getPath: d => d.path, getColor: [...LINE, 160], getWidth: 1.5, widthUnits: 'pixels' }),
       new IconLayer({
@@ -237,7 +247,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       data = {
         cells: L.cells.map(d => Object.assign(d, { poly: hexPolygon(d.x, d.y, d.scale, d.rot) })),
         icons: iconsOf(L),
-        borders: borderPaths(L), decades: L.rings ? [] : decadeLines(L), rings: L.rings || [], periods: L.periods, lanes: L.lanes || [],
+        borders: borderPaths(L), decades: L.rings ? [] : decadeLines(L), rings: L.rings || [], bars: (L.bars || []).map(b => ({ ...b, event: L.byEvent.get(b.id).event })), periods: L.periods, lanes: L.lanes || [],
       };
       if (state.sel && state.sel.eventId && !L.byEvent.has(state.sel.eventId)) state.sel = null;
       home.rotationX = L.tilt ?? 48;
@@ -285,7 +295,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       const s = Math.max(40, Math.min(220, 2.2 * cellPx() / R));
       return shown(data.icons || [], d => d.cell).map(d => { const [x, y] = api.project([d.cell.x, d.cell.y, heightOf(d.cell)]); return [x - 0.39 * s, y - 0.9 * s, x + 0.39 * s, y]; });
     },
-    heightOf, lit, zoomedIn, cellPx, get view() { return state.view; }, get layout() { return state.L; },
+    heightOf, lit, zoomedIn, cellPx, get view() { return state.view; }, get layout() { return state.L; }, get selection() { return state.sel; },
   };
   return api;
 }
