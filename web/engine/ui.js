@@ -1,6 +1,6 @@
 // 界面：载入内容包、顶部开关、侧栏（手机上是底部抽屉）、HTML 标签层（年份、区域名）。
 import { layout, testEvents } from './layout.js';
-import { createBoard } from './board.js';
+import { createBoard, regionBase, darken } from './board.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -40,7 +40,7 @@ async function main() {
   }
 
   // ---------- 标签层：年份（十年一标）和左侧区域名，HTML，跟着相机投影 ----------
-  // 区域名在左侧排成一列：太挤时上下推开、保持顺序，用细线连回各自的带子（规则四：不要挤）
+  // 区域名在左侧排成一列：太挤时上下推开、保持顺序；名字前是该区域的颜色色块，靠颜色和顺序对上带子（不画连线）
   let years = [], regs = [];
   function buildLabels() {
     const box = $('labels');
@@ -48,13 +48,16 @@ async function main() {
     for (let y = L.y0; y <= L.y1; y++) if (y % 10 === 0) years.push({ text: String(y), p: [1.5 * (y - L.y0), board.TICK_Y + 2.2, 0] });
     for (const r of pack.regions) {
       const b = L.band(r.id, L.y0);
-      regs.push({ text: r.name, p: [b.x - 1.1, (b.yTop + b.yBottom) / 2, 0.3] });
+      regs.push({ text: r.name, color: `rgb(${darken(regionBase(r)).join(',')})`, p: [b.x - 1.1, (b.yTop + b.yBottom) / 2, 0.3] });
     }
-    box.innerHTML = '<svg id="leaders"><path/></svg>' + years.map(l => `<span class="lab yr">${esc(l.text)}</span>`).join('') + regs.map(l => `<span class="lab rg">${esc(l.text)}</span>`).join('');
+    box.innerHTML = years.map(l => `<span class="lab yr">${esc(l.text)}</span>`).join('') + regs.map(l => `<span class="lab rg"><svg class="sw" viewBox="-1 -0.9 2 1.8" aria-hidden="true"><polygon points="1,0 .5,.87 -.5,.87 -1,0 -.5,-.87 .5,-.87" fill="${l.color}"/></svg>${esc(l.text)}</span>`).join('');
     const spans = box.querySelectorAll('.lab');
     years.forEach((l, i) => { l.el = spans[i]; });
     regs.forEach((l, i) => { l.el = spans[years.length + i]; });
-    board.setLeftPad(Math.max(...regs.map(l => l.el.offsetWidth)) + 30);
+    // 整列左对齐：色块排成一条竖线，名字跟在后面
+    const wmax = Math.max(...regs.map(l => l.el.offsetWidth));
+    regs.forEach(l => { l.el.style.width = wmax + 'px'; });
+    board.setLeftPad(wmax + 30);
     placeLabels();
   }
   let raf = 0;
@@ -85,13 +88,8 @@ async function main() {
         }
         if (!moved) break;
       }
-      const lx = Math.min(...pts.map(p => p[0])) - 14;   // 名字右端对齐的那条竖线
-      let d = '';
-      regs.forEach((l, i) => {
-        show(l, lx, pos[i]);
-        if (Math.abs(pos[i] - pts[i][1]) > 2) d += `M${(lx + 2).toFixed(1)} ${pos[i].toFixed(1)}L${(pts[i][0] - 2).toFixed(1)} ${pts[i][1].toFixed(1)}`;
-      });
-      $('leaders').firstChild.setAttribute('d', d);
+      const lx = Math.min(...pts.map(p => p[0])) - 14;   // 名字右端对齐的竖线
+      regs.forEach((l, i) => show(l, lx, pos[i]));
     });
   }
 
