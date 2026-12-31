@@ -18,6 +18,20 @@ for (const id of dirs) {
   const R = defs('regions'), K = defs('kinds'), G = defs('groups');
   for (const name of ['regions', 'kinds', 'groups']) if (defs(name).size !== (pack[name] || []).length) bad(id, `${name} 里有重复的 id`);
   for (const k of pack.kinds) if (!existsSync(new URL(`${id}/${k.art}`, root))) bad(id, `类别 ${k.id} 的图 ${k.art} 不存在`);
+  // 时期：id 以 p_ 开头，起止年份对，同一道里不重叠
+  const P = pack.periods || [];
+  if (new Set(P.map(p => p.id)).size !== P.length) bad(id, 'periods 里有重复的 id');
+  for (const p of P) {
+    const at = `时期 ${p.id}（${p.name}）`;
+    if (!/^p_/.test(p.id)) bad(id, `${at}：id 要以 p_ 开头`);
+    if (!p.name) bad(id, `${at}：没有名字`);
+    if (!(Number.isInteger(p.from) && Number.isInteger(p.to) && p.from < p.to)) bad(id, `${at}：起止年份不对`);
+    if (p.to < y0 || p.from > y1) bad(id, `${at}：完全在本包范围之外`);
+    if (!(Number.isInteger(p.lane) && p.lane >= 0 && p.lane <= 2)) bad(id, `${at}：lane 要是 0–2`);
+    if (typeof p.verified !== 'boolean' || !Array.isArray(p.sources)) bad(id, `${at}：缺 verified 或 sources`);
+    if (p.verified === true && !p.sources.some(s => s && s.name)) bad(id, `${at}：标了已核对，但没有出处`);
+    for (const q of P) if (q !== p && q.lane === p.lane && q.from < p.to && p.from < q.to) bad(id, `${at}：和 ${q.id} 在同一道里重叠`);
+  }
   const seen = new Set();
   let unverified = 0;
   for (const e of events) {

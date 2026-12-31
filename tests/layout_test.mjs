@@ -70,6 +70,14 @@ function check(name, pack, events, portrait) {
   ok(extra && L.cells.every(d => Math.hypot(d.x - extra.x, d.y - extra.y) > 1e-6), `${tag}：摞外的下一个位置不该和已有格子重合`);
   // 7. 区域名的空位不能压在格子上
   for (const k of L.clusters) for (const s of k.spots) ok(L.cells.every(d => Math.hypot(d.x - s.x, d.y - s.y) > S3 * R * 0.99), `${tag}：${k.year} 年 ${k.region} 的区域名位置压在格子上`);
+  // 时期带：在环内侧，不压格子（离任何格子中心都超过一个外接圆半径），也不压年份标签
+  const nP = (pack.periods || []).filter(p => p.to > L.y0 && p.from < L.y1).length;
+  ok(L.periods.length === nP, `${tag}：本包范围内有 ${nP} 个时期，只画出 ${L.periods.length} 个`);
+  for (const p of L.periods) {
+    ok(p.polygon.every(([x, y]) => L.cells.every(d => Math.hypot(d.x - x, d.y - y) > R * 1.05)), `${tag}：时期 ${p.id} 的带子压在格子上`);
+    const marks = Array.from({ length: L.ncol }, (_, c) => L.yearMark(c));
+    ok(p.polygon.every(([x, y]) => marks.every(m => Math.hypot(m.x - x, m.y - y) > 0.6)), `${tag}：时期 ${p.id} 的带子压在年份标签上`);
+  }
   if (!portrait) console.log(`[${name}] ${events.length} 条，${L.ncol} 年，最高一摞 ${L.maxStack} 件，环 ${(b.maxX - b.minX).toFixed(0)}×${(b.maxY - b.minY).toFixed(0)}`);
 }
 
