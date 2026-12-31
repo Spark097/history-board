@@ -57,6 +57,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     if (s.region) return e.region === s.region;   // 图例里点了一个区域
     if (s.kind) return e.kind === s.kind;         // 图例里点了一类棋子
     if (s.chain) return s.chain.has(e.id);        // 点了问题或思想：这条链上的事、问题、思想
+    if (s.period) return e.year >= s.from && (e.year < s.to || (s.end && e.year === s.to));   // 图例里点了一个时期：这段年份里的全部
     return s.group ? e.group === s.group : e.id === s.eventId;
   };
   // level：同一格往上叠的第几层（一国一行时同一年同一国的几件）
@@ -135,7 +136,8 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       // 时期带：画在地面上，中性色（颜色只表示区域）
       ...periodLayers(),
       // 圆盘：点开一组时，这组事件所在的年份各画一道圈（按国家、按类别高亮时不画，圈太多）
-      new PathLayer({ id: 'year-rings', data: state.sel && state.sel.group && state.L && state.L.yearRing ? [...new Set(state.L.cells.filter(c => c.event && lit(c)).map(c => c.year))].map(y => state.L.yearRing(y)).filter(Boolean) : [],
+      new PathLayer({ id: 'year-rings', data: !(state.sel && state.L && state.L.yearRing) ? [] : state.sel.period ? [state.sel.from, state.sel.to].map(y => state.L.yearRing(Math.max(state.L.y0, Math.min(state.L.y1, y)))).filter(Boolean)   // 时期：起止两道圈
+        : state.sel.group ? [...new Set(state.L.cells.filter(c => c.event && lit(c)).map(c => c.year))].map(y => state.L.yearRing(y)).filter(Boolean) : [],
         getPath: d => d.map(([x, y]) => [x, y, 0.05]), getColor: [27, 31, 39, 160], getWidth: 2.5, widthUnits: 'pixels' }),
       new PathLayer({ id: 'decades', data: data.decades, visible: state.ticks, getPath: d => d.path, getColor: [70, 62, 52], getWidth: 1.5, widthUnits: 'pixels' }),
       new IconLayer({
@@ -251,6 +253,11 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     },
     // 世界坐标 → 屏幕像素（标签层、测试用）
     project(p) { let vp = null; try { vp = deckgl.getViewports()[0]; } catch { /* deck 还没画第一帧 */ } vp = vp || view.makeViewport({ width: state.size[0], height: state.size[1], viewState: state.view }); return vp.project(p); },
+    // 屏幕上每颗棋子大致占的矩形（标签避开棋子用）
+    pieceBoxes() {
+      const s = Math.max(40, Math.min(220, 2.2 * cellPx() / R));
+      return shown(data.icons || [], d => d.cell).map(d => { const [x, y] = api.project([d.cell.x, d.cell.y, heightOf(d.cell)]); return [x - 0.39 * s, y - 0.9 * s, x + 0.39 * s, y]; });
+    },
     heightOf, lit, zoomedIn, cellPx, get view() { return state.view; }, get layout() { return state.L; },
   };
   return api;

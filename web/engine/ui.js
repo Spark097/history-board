@@ -99,6 +99,8 @@ async function main() {
         take(a); put(l.el, x, y);
       }
       // 时期名：全景只写名字，放大后再跟上起止年份
+      // 时期名不压棋子：压到就换下一个位置，都压到就不写（图例里有全部时期）
+      const pieces = board.pieceBoxes(), onPiece = a => pieces.some(b => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]);
       for (const l of pds) {
         l.el.classList.toggle('full', full);
         let placed = false;
@@ -119,7 +121,7 @@ async function main() {
             [cx, cy] = push(x, y, u, 2 * hw - 4, 2 * hh - 4, 2 + gap);
           }
           const a = [cx - hw, cy - hh, cx + hw, cy + hh];
-          if (!onScreen(cx, cy) || hit(a)) continue;
+          if (!onScreen(cx, cy) || hit(a) || onPiece(a)) continue;
           take(a); put(l.el, cx, cy); placed = true; break;
         }
         if (!placed) l.el.style.display = 'none';
@@ -154,12 +156,15 @@ async function main() {
     const on = (key, id) => (sel && sel[key] === id ? 'true' : 'false');
     const regs = pack.regions.map(r => ({ r, c: n('region', r.id) })).filter(x => x.c);
     const kinds = pack.kinds.map(k => ({ k, c: n('kind', k.id) })).filter(x => x.c);
+    const pers = (pack.periods || []).filter(p => p.to >= L.y0 && p.from <= L.y1).sort((a, b) => a.from - b.from || a.lane - b.lane);
     ui.legend.innerHTML = `<h3>区域</h3><p>颜色 = 发生地</p>`
       + regs.map(({ r, c }) => `<button data-region="${esc(r.id)}" aria-pressed="${on('region', r.id)}"><i style="background:rgb(${darken(regionBase(r)).join(',')})"></i><span>${esc(r.name)}</span><small>${c}</small></button>`).join('')
       + `<h3>类别</h3><p>棋子形状 = 哪一类事</p>`
-      + kinds.map(({ k, c }) => `<button data-kind="${esc(k.id)}" aria-pressed="${on('kind', k.id)}"><img src="${esc(base + k.art)}" alt=""><span>${esc(k.name)}</span><small>${c}</small></button>`).join('');
+      + kinds.map(({ k, c }) => `<button data-kind="${esc(k.id)}" aria-pressed="${on('kind', k.id)}"><img src="${esc(base + k.art)}" alt=""><span>${esc(k.name)}</span><small>${c}</small></button>`).join('')
+      + (pers.length ? `<h3>时期</h3><p>点一下看这段时间的全部</p>` + pers.map(p => `<button data-period="${esc(p.id)}" aria-pressed="${on('period', p.id)}"><span>${esc(p.name)}</span><small>${p.from}–${p.to}</small></button>`).join('') : '');
     ui.legend.querySelectorAll('button').forEach(b => {
       b.onclick = () => {
+        if (b.dataset.period) { const p = pack.periods.find(x => x.id === b.dataset.period); pick(sel && sel.period === p.id ? null : { period: p.id, from: p.from, to: p.to, end: p.to >= L.y1 }); return; }
         const key = b.dataset.region ? 'region' : 'kind', id = b.dataset[key];
         pick(sel && sel[key] === id ? null : { [key]: id });
       };
