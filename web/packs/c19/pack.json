@@ -145,12 +145,12 @@
   {
    "id": "sci",
    "name": "科学与技术",
-   "art": "art/stele.svg"
+   "art": "art/sci.svg"
   },
   {
    "id": "rel",
    "name": "宗教与教会",
-   "art": "art/stele.svg"
+   "art": "art/rel.svg"
   }
  ],
  "groups": [
