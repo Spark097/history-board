@@ -69,11 +69,16 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   ok(await page.locator('#legend button[data-period]').count() === pdTotal, '桌面：图例里没有列出全部时期');
   const pdOnPiece = await page.evaluate(() => { const P = __board.pieceBoxes(); return [...document.querySelectorAll('.lab.pd')].filter(e => e.style.display !== 'none').filter(e => { const r = e.getBoundingClientRect(); return P.some(b => r.left + 2 < b[2] && r.right - 2 > b[0] && r.top + 2 < b[3] && r.bottom - 2 > b[1]); }).length; });
   ok(pdOnPiece === 0, `桌面：有 ${pdOnPiece} 个时期名压在棋子上`);
+  // 区域名、道名也不压棋子
+  const labOnPiece = await page.evaluate(() => { const P = __board.pieceBoxes(); return [...document.querySelectorAll('.lab.rg, .lab.st')].filter(e => e.style.display !== 'none').filter(e => { const r = e.getBoundingClientRect(); return P.some(b => r.left + 2 < b[2] && r.right - 2 > b[0] && r.top + 2 < b[3] && r.bottom - 2 > b[1]); }).map(e => e.textContent); });
+  ok(labOnPiece.length === 0, `桌面：区域名或道名压在棋子上：${labOnPiece.join('、')}`);
   // 图例点一个时期：这段年份里的事全部亮起
   await page.click('#legend button[data-period]');
   await page.waitForTimeout(500);
   const pr = await page.evaluate(() => { const id = document.querySelector('#legend button[data-period]').dataset.period, p = __app.pack.periods.find(x => x.id === id), L = __board.layout; return L.cells.filter(x => x.event).every(x => __board.lit(x) === (x.year >= p.from && (x.year < p.to || (p.to >= L.y1 && x.year === p.to)))); });
   ok(pr, '桌面：点图例里的时期后，亮起的不是这段年份里的事');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: shots + 'desktop-period.png' });
   await page.click('#legend button[data-period]');
   console.log(`桌面首屏：时期名显示 ${pdShown}/${pdTotal} 个`);
 
@@ -136,6 +141,8 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
     const got = await page.evaluate(() => __board.layout.cells.filter(c => c.event && __board.lit(c)).length);
     ok(got === want, `桌面：点问题 ${q} 后亮起 ${got} 格，应该 ${want} 格`);
     ok(await page.locator('#side ol.chain li').count() === want - 1, '桌面：问题的侧栏没有列出整条链');
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: shots + 'desktop-chain.png' });
     await page.keyboard.press('Escape');
   }
   // 直接在图上左右拖动就转圈
@@ -150,6 +157,8 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   // 转过以后，年份字仍然贴在年份路旁边（离路面中心不超过 40px）
   const far = await page.evaluate(() => { const L = __board.layout; return [...document.querySelectorAll('.lab.yr')].filter(e => e.style.display !== 'none').map(e => { const y = +e.textContent, m = L.yearMark(y - L.y0), [x0, y0] = __board.project([m.x, m.y, 0]), r = e.getBoundingClientRect(); return Math.hypot((r.left + r.right) / 2 - x0, (r.top + r.bottom) / 2 - y0); }).filter(d => d > 40).length; });
   ok(far === 0, `桌面：转 45° 后有 ${far} 个年份字离年份路太远`);
+  await page.click('#rot-r'); await page.click('#rot-r'); await page.waitForTimeout(900);
+  await page.screenshot({ path: shots + 'desktop-rotated.png' });   // 转过 135°，给设计评审看
   await page.click('#reset'); await page.waitForTimeout(800);
   ok(Math.abs(await page.evaluate(() => __board.view.rotationOrbit)) < 1, '桌面：复位后方向没有转回来');
   // 放大到能看见模型

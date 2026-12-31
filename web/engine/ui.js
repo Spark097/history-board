@@ -55,7 +55,8 @@ async function main() {
     years = [];
     for (let c = 0; c < L.ncol; c++) {
       const y = L.y0 + c;
-      if (y % 10 === 0 || c === 0 || c === L.ncol - 1) { const m = L.yearMark(c); years.push({ text: String(y), p: [m.x, m.y, 0], edge: c === 0 || c === L.ncol - 1 }); }
+      // 离首尾年份不到 5 年的整十年不写（如 1789 旁边的 1790），免得两个字挤在路两边
+      if ((y % 10 === 0 && c >= 5 && c <= L.ncol - 6) || c === 0 || c === L.ncol - 1) { const m = L.yearMark(c); years.push({ text: String(y), p: [m.x, m.y, 0], edge: c === 0 || c === L.ncol - 1 }); }
     }
     regs = L.clusters.map(k => ({ k, r: regionOf.get(k.region), spots: k.spots.map(s => [s.x, s.y, 0.3]) }));
     // 时期名写在带子中间；起止年份小一号跟在后面，超出本包范围的一端加箭头
@@ -91,16 +92,9 @@ async function main() {
       // 沿屏幕方向 u 把一个 w×h 的标签推出去，让它的边贴着 (x, y) 外 gap 像素
       const push = (x, y, u, w, h, gap) => { const e = Math.abs(u[0]) * w / 2 + Math.abs(u[1]) * h / 2 + gap; return [x + u[0] * e, y + u[1] * e]; };
       const dirOf = (p, v) => { const [x0, y0] = board.project(p), [x1, y1] = board.project([p[0] + v[0], p[1] + v[1], p[2] || 0]); const n = Math.hypot(x1 - x0, y1 - y0) || 1; return [(x1 - x0) / n, (y1 - y0) / n]; };
-      for (const l of years) {
-        let [x, y] = board.project(l.p);
-        if (L.roadPerp) [x, y] = push(x, y, dirOf(l.p, [-L.roadPerp.x, -L.roadPerp.y]), 36, 20, 4);   // 圆盘：年份贴在路的外侧，转到哪个方向都一样
-        const hw = 18, a = [x - hw, y - 10.5, x + hw, y + 10.5];   // 年份字高约 20px
-        if (!onScreen(x, y) || hit(a)) { l.el.style.display = 'none'; continue; }
-        take(a); put(l.el, x, y);
-      }
-      // 时期名：全景只写名字，放大后再跟上起止年份
-      // 时期名不压棋子：压到就换下一个位置，都压到就不写（图例里有全部时期）
+      // 标签都不压（亮着的）棋子：压到就换下一个位置，都压到就不写（图例里有全部时期）
       const pieces = board.pieceBoxes(), onPiece = a => pieces.some(b => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]);
+      // 时期名：全景只写名字，放大后再跟上起止年份
       for (const l of pds) {
         l.el.classList.toggle('full', full);
         let placed = false;
@@ -126,10 +120,22 @@ async function main() {
         }
         if (!placed) l.el.style.display = 'none';
       }
+      for (const l of years) {
+        const [x0, y0] = board.project(l.p), hw = 18;   // 年份字 36×20
+        // 圆盘：年份贴在路的外侧（转到哪个方向都一样）；压到棋子就改贴路的另一侧（时期条那边），再不行就不写
+        const tries = L.roadPerp ? [-1, 1].map(k => push(x0, y0, dirOf(l.p, [k * L.roadPerp.x, k * L.roadPerp.y]), 36, 20, k < 0 ? 4 : 2)) : [[x0, y0]];
+        let done = false;
+        for (const [x, y] of tries) {
+          const a = [x - hw, y - 10.5, x + hw, y + 10.5];
+          if (!onScreen(x, y) || hit(a) || (!l.edge && onPiece(a))) continue;
+          take(a); put(l.el, x, y); done = true; break;
+        }
+        if (!done) l.el.style.display = 'none';
+      }
       for (const l of sts) {
         if (sel && sel.region && sel.region !== l.t.region) { l.el.style.display = 'none'; continue; }
         const [x, y] = board.project(l.p), hw = l.t.name.length * 6 + 3, a = [x - hw, y - 9, x + hw, y + 9];
-        if (!onScreen(x, y) || hit(a)) { l.el.style.display = 'none'; continue; }
+        if (!onScreen(x, y) || hit(a) || onPiece(a)) { l.el.style.display = 'none'; continue; }
         take(a); put(l.el, x, y);
       }
       for (const l of regs) {
@@ -141,7 +147,7 @@ async function main() {
         let placed = false;
         for (const s of l.spots) {
           const [x, y] = board.project(s), a = [x - hw, y - hh, x + hw, y + hh];
-          if (!onScreen(x, y) || hit(a)) continue;
+          if (!onScreen(x, y) || hit(a) || onPiece(a)) continue;
           take(a); put(l.el, x, y); placed = true; break;
         }
         if (!placed) l.el.style.display = 'none';
