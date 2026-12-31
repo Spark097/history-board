@@ -50,9 +50,9 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   const { page, ctx, logs } = await open('desktop', { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
   ok(await page.locator('#msg').isHidden(), '桌面：页面显示了载入失败');
   await page.screenshot({ path: shots + 'desktop.png' });
-  // 年份标签都在画面内
+  // 年份标签（放射盘上空年份压得很短，十年刻度会互相让，至少 8 个）都在画面内
   const yrs = await page.$$eval('.lab.yr', els => els.filter(e => e.style.display !== 'none').map(e => e.getBoundingClientRect()).map(r => [r.left, r.top, r.right, r.bottom]));
-  ok(yrs.length >= 10 && yrs.every(r => r[0] >= 0 && r[2] <= 1280 && r[1] >= 0 && r[3] <= 800), `桌面：首屏显示的年份标签只有 ${yrs.length} 个，或有的跑出了画面`);
+  ok(yrs.length >= 8 && yrs.every(r => r[0] >= 0 && r[2] <= 1280 && r[1] >= 0 && r[3] <= 800), `桌面：首屏显示的年份标签只有 ${yrs.length} 个，或有的跑出了画面`);
   // 两个可见标签不能叠在一起
   const labs = await page.$$eval('.lab', els => els.filter(e => e.style.display !== 'none').map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }));
   const overlap = labs.some((a, i) => labs.some((b, j) => j > i && a[0] < b[2] - 1 && a[2] > b[0] + 1 && a[1] < b[3] - 1 && a[3] > b[1] + 1));

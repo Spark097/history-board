@@ -58,7 +58,9 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     if (s.kind) return e.kind === s.kind;         // 图例里点了一类棋子
     return s.group ? e.group === s.group : e.id === s.eventId;
   };
-  const heightOf = cell => (cell.road ? H_ROAD : lit(cell) ? H_LIFT : H_EVENT);
+  // level：同一格往上叠的第几层（一国一行时同一年同一国的几件）
+  const H_LEVEL = 2.2;
+  const heightOf = cell => (cell.road ? H_ROAD : (lit(cell) ? H_LIFT : H_EVENT) + (cell.level || 0) * H_LEVEL);
   // 事件格本身只是淡淡的区域色，颜色主要由棋子底座来说
   const pale = c => c.map(v => Math.round(v + (255 - v) * 0.55));
   const colorOf = cell => {
@@ -69,7 +71,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
   // 区域交界：同一摞里相邻两格区域不同，就在里面那格朝外的边上画一道
   function borderPaths(L) {
     const out = [];
-    for (const col of L.stacks) for (let k = 1; k + 1 < col.length; k++) if (col[k].region !== col[k + 1].region) {
+    for (const col of L.stacks) for (let k = 1; k + 1 < col.length; k++) if (col[k].region !== col[k + 1].region && Math.abs(col[k + 1].r - col[k].r - 1) < 1e-6) {
       const d = col[k], v = hexPolygon(d.x, d.y, 1, d.rot);
       out.push({ cell: d, path: [v[1], v[2]] });
     }
@@ -81,7 +83,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       .map(d => ({ path: [[d.x - d.nx * 0.9, d.y - d.ny * 0.9, 0.02], [d.x - d.nx * 1.7, d.y - d.ny * 1.7, 0.02]] }));
   }
 
-  let data = { cells: [], icons: [], borders: [], decades: [], periods: [] };
+  let data = { cells: [], icons: [], borders: [], decades: [], periods: [], lanes: [] };
   // 棋子：远处的先画，近处的压在上面（不做深度遮挡，只靠先后）
   const iconsOf = L => L.cells.filter(d => d.event && art.has(d.event.kind)).sort((a, b) => b.y - a.y)
     .map(d => ({ cell: d, key: d.event.kind + '|' + d.region, url: pieceUrl(d.event.kind, d.region) }));
@@ -112,6 +114,9 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
   function layers() {
     const trig = [state.sel];
     return [
+      // 车道底色：一个区域一圈，淡淡的区域色；图例点了区域时只留那一圈
+      new PolygonLayer({ id: 'lanes', data: state.sel && state.sel.region ? data.lanes.filter(l => l.region === state.sel.region) : data.lanes,
+        getPolygon: d => d.polygon, getFillColor: d => [...pale(colors.get(d.region)), 150], stroked: false, updateTriggers: { getFillColor: trig } }),
       new PolygonLayer({
         id: 'hex', data: shown(data.cells, d => d), getPolygon: d => d.poly, extruded: true, wireframe: true,
         getElevation: heightOf, getFillColor: colorOf, getLineColor: lineColor(), lineWidthMinPixels: 1, pickable: true,
@@ -125,6 +130,9 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       }),
       // 时期带：画在地面上，中性色（颜色只表示区域）
       ...periodLayers(),
+      // 圆盘：点开一组时，这组事件所在的年份各画一道圈（按国家、按类别高亮时不画，圈太多）
+      new PathLayer({ id: 'year-rings', data: state.sel && state.sel.group && state.L && state.L.yearRing ? [...new Set(state.L.cells.filter(c => c.event && lit(c)).map(c => c.year))].map(y => state.L.yearRing(y)).filter(Boolean) : [],
+        getPath: d => d.map(([x, y]) => [x, y, 0.05]), getColor: [27, 31, 39, 160], getWidth: 2.5, widthUnits: 'pixels' }),
       new PathLayer({ id: 'decades', data: data.decades, visible: state.ticks, getPath: d => d.path, getColor: [70, 62, 52], getWidth: 1.5, widthUnits: 'pixels' }),
       new IconLayer({
         id: 'models', data: shown(data.icons, d => d.cell), pickable: true, billboard: true, sizeUnits: 'common', sizeMinPixels: 40, sizeMaxPixels: 220,
@@ -192,11 +200,12 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       const first = !state.L, turned = state.L && state.L.portrait !== L.portrait;
       state.L = L;
       data = {
-        cells: L.cells.map(d => Object.assign(d, { poly: hexPolygon(d.x, d.y, undefined, d.rot) })),
+        cells: L.cells.map(d => Object.assign(d, { poly: hexPolygon(d.x, d.y, d.scale, d.rot) })),
         icons: iconsOf(L),
-        borders: borderPaths(L), decades: decadeLines(L), periods: L.periods,
+        borders: borderPaths(L), decades: decadeLines(L), periods: L.periods, lanes: L.lanes || [],
       };
       if (state.sel && state.sel.eventId && !L.byEvent.has(state.sel.eventId)) state.sel = null;
+      home.rotationX = L.tilt ?? 48;
       refit();
       if (first || turned || !state.moved) this.reset(false);
       deckgl.setProps({ layers: layers() });
