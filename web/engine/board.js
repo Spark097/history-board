@@ -90,7 +90,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       .map(d => ({ path: [[d.x - d.nx * 0.9, d.y - d.ny * 0.9, 0.02], [d.x - d.nx * 1.7, d.y - d.ny * 1.7, 0.02]] }));
   }
 
-  let data = { cells: [], icons: [], borders: [], decades: [], periods: [], lanes: [] };
+  let data = { cells: [], icons: [], borders: [], decades: [], rings: [], periods: [], lanes: [] };
   // 棋子：远处的先画，近处的压在上面（不做深度遮挡，只靠先后）
   const iconsOf = L => L.cells.filter(d => d.event && art.has(d.event.kind)).sort((a, b) => b.y - a.y)
     .map(d => ({ cell: d, key: d.event.kind + '|' + d.region, url: pieceUrl(d.event.kind, d.region) }));
@@ -144,19 +144,22 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
         getPath: d => d.path.map(([x, y]) => [x, y, 0.03]), getColor: [...LINE, 70], getWidth: 1.5, widthUnits: 'pixels' }),
       // 时期带：画在地面上，中性色（颜色只表示区域）
       ...periodLayers(),
+      // 十年一道同心圆（全景也画），关键年份加粗
+      new PathLayer({ id: 'rings', data: data.rings, visible: state.ticks, getPath: d => d.path.map(([x, y]) => [x, y, 0.04]),
+        getColor: d => (d.key ? [...LINE, 200] : [...LINE, 60]), getWidth: d => (d.key ? 3 : 1), parameters: { depthTest: false }, widthUnits: 'pixels' }),
       // 圆盘：点开一组时，这组事件所在的年份各画一道圈（按国家、按类别高亮时不画，圈太多）
       new PathLayer({ id: 'year-rings', data: !(state.sel && state.L && state.L.yearRing) ? [] : state.sel.period ? [state.sel.from, state.sel.to].map(y => state.L.yearRing(Math.max(state.L.y0, Math.min(state.L.y1, y)))).filter(Boolean)   // 时期：起止两道圈
         : (state.sel.group || state.sel.chain) ? [...new Set(state.L.cells.filter(c => c.event && lit(c)).map(c => c.year))].map(y => state.L.yearRing(y)).filter(Boolean) : [],
-        getPath: d => d.map(([x, y]) => [x, y, 0.05]), getColor: [255, 212, 121, 200], getWidth: 2.5, widthUnits: 'pixels' }),   // 金色细圈（红色留给旗子）
+        getPath: d => d.map(([x, y]) => [x, y, 0.05]), getColor: [255, 212, 121, 255], getWidth: 4, widthUnits: 'pixels', parameters: { depthTest: false } }),   // 金色细圈（红色留给旗子）
       new PathLayer({ id: 'decades', data: data.decades, visible: state.ticks, getPath: d => d.path, getColor: [...LINE, 160], getWidth: 1.5, widthUnits: 'pixels' }),
       new IconLayer({
-        id: 'models-dim', data: dimmed(data.icons || [], d => d.cell), pickable: true, billboard: true, sizeUnits: 'common', sizeMinPixels: 40, sizeMaxPixels: 220,
+        id: 'models-dim', data: dimmed(data.icons || [], d => d.cell), pickable: true, billboard: true, sizeUnits: 'common', sizeMinPixels: 30, sizeMaxPixels: 200,
         parameters: { depthCompare: 'always' },
         getPosition: d => [d.cell.x, d.cell.y, H_ROAD], getIcon: d => ({ url: d.url, id: d.key, width: 256, height: 256, anchorY: 236 }),
         getSize: 2.2, getColor: [235, 230, 220, DIM_PIECE], updateTriggers: { getIcon: tinted.size },   // 略压暗一点，红旗褪成灰粉，不抢眼
       }),
       new IconLayer({
-        id: 'models', data: shown(data.icons, d => d.cell), pickable: true, billboard: true, sizeUnits: 'common', sizeMinPixels: 40, sizeMaxPixels: 220,
+        id: 'models', data: shown(data.icons, d => d.cell), pickable: true, billboard: true, sizeUnits: 'common', sizeMinPixels: 30, sizeMaxPixels: 200,
         parameters: { depthCompare: 'always' },  // 贴图底部会伸进格子顶面，不做深度遮挡，免得被切掉一截
         getPosition: d => [d.cell.x, d.cell.y, heightOf(d.cell) + 0.02],
         getIcon: d => ({ url: d.url, id: d.key, width: 256, height: 256, anchorY: 236 }),
@@ -168,7 +171,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
 
   const eventOf = o => o && (o.event || (o.cell && o.cell.event)) || null;
   const deckgl = new Deck({
-    parent, views: view, effects: [lighting], controller: { dragMode: 'rotate', touchRotate: true, inertia: true },   // 左键拖动：左右转圈、上下改俯仰；右键或按住 Shift 拖动：平移
+    parent, views: view, effects: [lighting], controller: { dragMode: 'pan', dragPan: true, dragRotate: true, touchRotate: true, scrollZoom: true, touchZoom: true, inertia: true },   // 左键 / 单指拖动 = 平移；滚轮 / 捏合 = 缩放；Shift+拖动、右键拖动、双指转 = 旋转（俯仰角锁死，只转方向）
     viewState: { target: [0, 0, 0], zoom: 3, rotationX: 48, rotationOrbit: 0 },
     onViewStateChange: ({ viewState, interactionState }) => {
       if (interactionState && Object.values(interactionState).some(Boolean)) state.moved = true;
@@ -185,12 +188,21 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     const minZoom = state.fitZoom - 0.5;
     const zoom = Math.max(minZoom, Math.min(MAX_ZOOM, v.zoom));
     const wasStep = lineStep();
-    state.view = { ...v, zoom, minZoom, maxZoom: MAX_ZOOM, rotationX: Math.max(10, Math.min(89, v.rotationX)) };
+    state.view = { ...v, zoom, minZoom, maxZoom: MAX_ZOOM, rotationX: state.L && state.L.tilt >= 90 ? 90 : Math.max(10, Math.min(89, v.rotationX)) };   // 圆盘：正俯视，俯仰角锁死
+    state.view.target = keepCenter(state.view);
     const vs = transition ? { ...state.view, transitionDuration: 600, transitionInterpolator: new LinearInterpolator(['target', 'zoom', 'rotationX', 'rotationOrbit']) } : state.view;
     deckgl.setProps(wasStep !== lineStep() ? { viewState: vs, layers: layers() } : { viewState: vs });
     onView && onView();
   }
 
+  // 平移边界：相机对准的点（屏幕中心）不能离开盘面，即离盘心不超过盘的半径。
+  // 全景时这就保证盘心留在视口里；放大后还能拖到外圈去看（只限"盘心在视口里"的话，放大后只看得到圆心的洞）
+  function keepCenter(vs) {
+    const L = state.L; if (!L || !vs.target) return vs.target;
+    const c = L.center || [0, 0], lim = L.RMAX || Math.max(L.bounds.maxX - L.bounds.minX, L.bounds.maxY - L.bounds.minY) / 2;
+    const dx = vs.target[0] - c[0], dy = vs.target[1] - c[1], d = Math.hypot(dx, dy);
+    return d <= lim ? vs.target : [c[0] + dx * lim / d, c[1] + dy * lim / d, vs.target[2] || 0];
+  }
   // 一堆点在屏幕上 box=[x0,y0,x1,y1] 里装得下的最大缩放（在 lo..hi 之间），以及让它们落在 box 正中的相机中心
   function fitBox(pts, box, lo, hi, vs) {
     const [w, h] = state.size, bw = box[2] - box[0], bh = box[3] - box[1];
@@ -225,7 +237,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       data = {
         cells: L.cells.map(d => Object.assign(d, { poly: hexPolygon(d.x, d.y, d.scale, d.rot) })),
         icons: iconsOf(L),
-        borders: borderPaths(L), decades: decadeLines(L), periods: L.periods, lanes: L.lanes || [],
+        borders: borderPaths(L), decades: L.rings ? [] : decadeLines(L), rings: L.rings || [], periods: L.periods, lanes: L.lanes || [],
       };
       if (state.sel && state.sel.eventId && !L.byEvent.has(state.sel.eventId)) state.sel = null;
       home.rotationX = L.tilt ?? 48;

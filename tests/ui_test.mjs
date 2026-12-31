@@ -146,11 +146,27 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
     await page.screenshot({ path: shots + 'desktop-chain.png' });
     await page.keyboard.press('Escape');
   }
-  // 直接在图上左右拖动就转圈
-  const o0 = await page.evaluate(() => __board.view.rotationOrbit);
-  await page.mouse.move(640, 600); await page.mouse.down(); await page.mouse.move(840, 600, { steps: 8 }); await page.mouse.up();
+  // 拖动 = 平移：俯仰角不变、方向不变，盘心跟着走
+  const v0 = await page.evaluate(() => ({ x: __board.view.rotationX, o: __board.view.rotationOrbit, c: __board.project([0, 0, 0]) }));
+  await page.mouse.move(640, 600); await page.mouse.down(); await page.mouse.move(760, 520, { steps: 8 }); await page.mouse.up();
   await page.waitForTimeout(800);
-  ok(Math.abs(await page.evaluate(() => __board.view.rotationOrbit) - o0) > 10, '桌面：左键左右拖动没有转动圆盘');
+  const v1 = await page.evaluate(() => ({ x: __board.view.rotationX, o: __board.view.rotationOrbit, c: __board.project([0, 0, 0]) }));
+  ok(Math.abs(v1.x - v0.x) < 0.01, `桌面：拖动后俯仰角变了（${v0.x} → ${v1.x}）`);
+  ok(Math.abs(v1.o - v0.o) < 0.5, '桌面：左键拖动转了方向（应该是平移）');
+  ok(Math.hypot(v1.c[0] - v0.c[0], v1.c[1] - v0.c[1]) > 40, '桌面：左键拖动没有平移圆盘');
+  // Shift + 拖动 = 旋转，俯仰角仍然不变
+  await page.keyboard.down('Shift'); await page.mouse.move(640, 600); await page.mouse.down(); await page.mouse.move(840, 600, { steps: 8 }); await page.mouse.up(); await page.keyboard.up('Shift');
+  await page.waitForTimeout(800);
+  const v2 = await page.evaluate(() => ({ x: __board.view.rotationX, o: __board.view.rotationOrbit }));
+  ok(Math.abs(v2.o - v1.o) > 10, '桌面：Shift + 拖动没有转动圆盘');
+  ok(Math.abs(v2.x - v0.x) < 0.01, '桌面：Shift + 拖动改了俯仰角');
+  // 往各个方向使劲拖（全景缩放下）：盘心始终留在视口里
+  for (const [dx, dy] of [[900, 0], [-1800, 0], [0, 900], [0, -1800], [1200, 1200]]) {
+    await page.mouse.move(640, 400); await page.mouse.down(); await page.mouse.move(640 + dx, 400 + dy, { steps: 6 }); await page.mouse.up();
+    await page.waitForTimeout(500);
+    const c = await page.evaluate(() => __board.project([0, 0, 0]));
+    ok(c[0] >= 0 && c[0] <= 1280 && c[1] >= 0 && c[1] <= 800, `桌面：拖动 (${dx}, ${dy}) 后盘心跑出了视口（${c.map(v => v | 0)}）`);
+  }
   await page.click('#reset'); await page.waitForTimeout(800);
   // 旋转按钮：转 45°，复位转回来
   await page.click('#rot-r'); await page.waitForTimeout(800);

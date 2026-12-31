@@ -192,9 +192,15 @@ async function main() {
       : `<span class="when">全景</span><b>${esc(pack.name)}</b><span>点一段时期，看这段时间各国都发生了什么</span>`;
     const ticks = []; for (let y = Math.ceil(L.y0 / 25) * 25; y <= L.y1; y += 25) ticks.push(y);
     $('era').innerHTML = `<div class="now">${now}</div><div class="rows">`
-      + lanes.map(l => `<div class="row">` + pers.filter(q => (q.lane ?? 0) === l).map(q => `<button data-period="${esc(q.id)}" aria-pressed="${on2(q.id)}" title="${esc(q.name)} ${q.from}–${q.to}" style="left:${x(Math.max(q.from, L.y0))};width:calc(${x(Math.min(q.to, L.y1))} - ${x(Math.max(q.from, L.y0))})">${esc(q.name)}</button>`).join('') + `</div>`).join('')
+      + lanes.map(l => `<div class="row">` + pers.filter(q => (q.lane ?? 0) === l).map(q => `<button data-period="${esc(q.id)}" aria-pressed="${on2(q.id)}" title="${esc(q.name)} ${q.from}–${q.to}" aria-label="${esc(q.name)}" style="left:${x(Math.max(q.from, L.y0))};width:calc(${x(Math.min(q.to, L.y1))} - ${x(Math.max(q.from, L.y0))})">${esc(label(q))}</button>`).join('') + `</div>`).join('')
       + `</div><div class="ticks">` + [L.y0, ...ticks.filter(y => y - L.y0 > 8 && L.y1 - y > 8), L.y1].map(y => `<i style="left:${x(y)}">${y}</i>`).join('') + `</div>`;
     function on2(id) { return sel && sel.period === id ? 'true' : 'false'; }
+    // 放不下全名就用缩写（pack 里的 short），再放不下就不写字；悬停（title）看全名，不截断
+    function label(q) {
+      const W = Math.max(200, $('era').clientWidth - 28), w = (Math.min(q.to, L.y1) - Math.max(q.from, L.y0)) / (L.y1 - L.y0) * W;
+      const fits = t => t.length * 12 + 8 <= w;
+      return fits(q.name) ? q.name : q.short && fits(q.short) ? q.short : '';
+    }
   }
   // 图例选中：只换高亮，不动镜头、不开侧栏
   function pick(p) {

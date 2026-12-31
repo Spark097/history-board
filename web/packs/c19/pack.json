@@ -223,7 +223,8 @@
    "to": 1799,
    "lane": 0,
    "sources": [],
-   "verified": false
+   "verified": false,
+   "short": "法革"
   },
   {
    "id": "p_nap",
@@ -232,7 +233,8 @@
    "to": 1815,
    "lane": 0,
    "sources": [],
-   "verified": false
+   "verified": false,
+   "short": "拿破仑"
   },
   {
    "id": "p_vienna",
@@ -241,7 +243,8 @@
    "to": 1848,
    "lane": 0,
    "sources": [],
-   "verified": false
+   "verified": false,
+   "short": "维也纳"
   },
   {
    "id": "p_1848",
@@ -250,7 +253,8 @@
    "to": 1849,
    "lane": 0,
    "sources": [],
-   "verified": false
+   "verified": false,
+   "short": "48"
   },
   {
    "id": "p_unif",
@@ -259,7 +263,8 @@
    "to": 1871,
    "lane": 0,
    "sources": [],
-   "verified": false
+   "verified": false,
+   "short": "统一"
   },
   {
    "id": "p_imp",
@@ -268,7 +273,8 @@
    "to": 1914,
    "lane": 0,
    "sources": [],
-   "verified": false
+   "verified": false,
+   "short": "帝国主义"
   },
   {
    "id": "p_ir1",
@@ -277,7 +283,8 @@
    "to": 1840,
    "lane": 1,
    "sources": [],
-   "verified": false
+   "verified": false,
+   "short": "一工"
   },
   {
    "id": "p_ir2",
@@ -286,7 +293,8 @@
    "to": 1914,
    "lane": 1,
    "sources": [],
-   "verified": false
+   "verified": false,
+   "short": "二工"
   }
  ],
  "strands": [
@@ -306,5 +314,8 @@
    "list": "works",
    "kind": "idea"
   }
+ ],
+ "keyYears": [
+  1848
  ]
 }

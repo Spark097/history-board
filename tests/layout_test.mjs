@@ -112,6 +112,20 @@ function checkDisc(name, pack, events) {
   const nP = (pack.periods || []).filter(p => p.to > L.y0 && p.from < L.y1).length;
   ok(L.periods.length === nP, `${tag}：本包范围内有 ${nP} 个时期，只画出 ${L.periods.length} 个`);
   for (const p of L.periods) ok(p.polygon.every(([x, y]) => ev.every(d => Math.hypot(d.x - x, d.y - y) > R * 1.05)), `${tag}：时期 ${p.id} 的条子压在格子上`);
+  // ① 年份等距：相邻两年的圈厚都一样（误差 < 5%），半径 = R0 + (年 − 起始年)·K
+  const rr = L.cells.filter(d => d.road).sort((a, b) => a.year - b.year).map(d => Math.hypot(d.x, d.y));
+  const th0 = (rr[rr.length - 1] - rr[0]) / (rr.length - 1);
+  ok(rr.every((r, i) => i === 0 || Math.abs((r - rr[i - 1]) - th0) < th0 * 0.05), `${tag}：每一年的圈厚不相等`);
+  ok(Math.abs(rr[0] / (rr[rr.length - 1] + th0 / 2) - 1 / 3) < 0.05, `${tag}：圆心洞的半径不是盘径的 1/3（现在 ${(rr[0] / rr[rr.length - 1]).toFixed(2)}）`);
+  // ③ 十年一道同心圆：范围里每个整十年都有一道，pack.keyYears 里的年份加粗
+  const decs = []; for (let y = Math.ceil(L.y0 / 10) * 10; y <= L.y1; y += 10) decs.push(y);
+  ok(L.rings && decs.every(y => L.rings.some(g => g.year === y)), `${tag}：缺十年同心圆`);
+  for (const y of pack.keyYears || []) ok(L.rings.some(g => g.year === y && g.key), `${tag}：关键年份 ${y} 没有加粗的圈`);
+  ok((L.rings || []).every(g => Math.abs(Math.hypot(g.path[0][0], g.path[0][1]) - rr[g.year - L.y0]) < 1e-6), `${tag}：同心圆不在那一年的圈上`);
+  // ④ 同一扇区（子道）同一年的几件沿圆弧排开：半径差不到 1 格
+  const grp = new Map();
+  for (const d of ev) { const k = d.region + '|' + (d.event.strand || '') + '|' + d.year; if (!grp.has(k)) grp.set(k, []); grp.get(k).push(Math.hypot(d.x, d.y)); }
+  for (const [k, list] of grp) ok(Math.max(...list) - Math.min(...list) < S3 * R, `${tag}：${k} 同年的几件沿半径叠开了`);
   const b = L.bounds;
   console.log(`[${name}] 放射盘：${events.length} 条，${L.sectors.length} 个扇形，盘径 ${(b.maxX - b.minX).toFixed(0)}`);
 }
