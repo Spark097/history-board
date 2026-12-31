@@ -43,7 +43,7 @@ async function main() {
   // ---------- 标签层：HTML，跟着相机投影，模型挡不住 ----------
   // 年份：每十年一个，写在路面朝环内一侧（环内是空的，不会和格子挤）；首尾两年也标出来。
   // 区域名：写在每一簇格子旁边的空位上；全景用单字简称，放大到能看见模型时用全名；放不下就不显示（规则四）。
-  let years = [], regs = [];
+  let years = [], regs = [], pds = [];
   const regionOf = new Map(pack.regions.map(r => [r.id, r]));
   const ink = r => `rgb(${darken(darken(regionBase(r))).join(',')})`;
   function buildLabels() {
@@ -54,11 +54,16 @@ async function main() {
       if (y % 10 === 0 || c === 0 || c === L.ncol - 1) { const m = L.yearMark(c); years.push({ text: String(y), p: [m.x, m.y, 0], edge: c === 0 || c === L.ncol - 1 }); }
     }
     regs = L.clusters.map(k => ({ k, r: regionOf.get(k.region), spots: k.spots.map(s => [s.x, s.y, 0.3]) }));
+    // 时期名写在带子中间；起止年份小一号跟在后面，超出本包范围的一端加箭头
+    pds = $('t-periods').checked ? L.periods.map(p => ({ spots: p.spots, name: p.name,
+      span: `${p.cutStart ? '← ' : ''}${p.from}–${p.to}${p.cutEnd ? ' →' : ''}` })) : [];
     box.innerHTML = years.map(l => `<span class="lab yr${l.edge ? ' edge' : ''}">${esc(l.text)}</span>`).join('')
+      + pds.map(l => `<span class="lab pd">${esc(l.name)}<small>${esc(l.span)}</small></span>`).join('')
       + regs.map(l => `<span class="lab rg" style="color:${ink(l.r)}"></span>`).join('');
     const spans = box.querySelectorAll('.lab');
     years.forEach((l, i) => { l.el = spans[i]; });
-    regs.forEach((l, i) => { l.el = spans[years.length + i]; l.text = ''; });
+    pds.forEach((l, i) => { l.el = spans[years.length + i]; });
+    regs.forEach((l, i) => { l.el = spans[years.length + pds.length + i]; l.text = ''; });
     placeLabels();
   }
   let raf = 0;
@@ -78,6 +83,22 @@ async function main() {
         const [x, y] = board.project(l.p), hw = 18, a = [x - hw, y - 9, x + hw, y + 9];
         if (!onScreen(x, y) || hit(a)) { l.el.style.display = 'none'; continue; }
         take(a); put(l.el, x, y);
+      }
+      // 时期名：全景只写名字，放大后再跟上起止年份
+      for (const l of pds) {
+        l.el.classList.toggle('full', full);
+        const r = l.el.getBoundingClientRect(), hw = (r.width || 80) / 2 + 2, hh = (r.height || 14) / 2;
+        let placed = false;
+        for (const s of l.spots) {
+          let [x, y] = board.project([s.x, s.y, 0.05]);
+          // 带子在屏幕上竖着走（环的左右两侧）时，名字整个挪到带子靠环内的一边，免得横着压到路面
+          const [ex, ey] = board.project([s.x + s.nx, s.y + s.ny, 0.05]);
+          if (Math.abs(ex - x) > Math.abs(ey - y)) x -= Math.sign(ex - x) * (hw - 4);
+          const a = [x - hw, y - hh, x + hw, y + hh];
+          if (!onScreen(x, y) || hit(a)) continue;
+          take(a); put(l.el, x, y); placed = true; break;
+        }
+        if (!placed) l.el.style.display = 'none';
       }
       for (const l of regs) {
         const text = full ? l.r.name : (l.r.short || l.r.name);
@@ -135,6 +156,7 @@ async function main() {
   addEventListener('keydown', ev => { if (ev.key === 'Escape') select(null); });
   $('t-ticks').onchange = ev => board.toggle('ticks', ev.target.checked);
   $('t-borders').onchange = ev => board.toggle('borders', ev.target.checked);
+  $('t-periods').onchange = ev => { board.toggle('periods', ev.target.checked); buildLabels(); };
   $('t-test').onchange = () => { build(); if (sel && !L.byEvent.has(sel.eventId)) select(null); };
   $('reset').onclick = () => board.reset();
   let wasPortrait = portrait();

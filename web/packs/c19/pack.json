@@ -209,5 +209,79 @@
   "ch": 2,
   "am": 5,
   "ot": 4
- }
+ },
+ "periods": [
+  {
+   "id": "p_frrev",
+   "name": "法国大革命",
+   "from": 1789,
+   "to": 1799,
+   "lane": 0,
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "p_nap",
+   "name": "拿破仑时代",
+   "from": 1799,
+   "to": 1815,
+   "lane": 0,
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "p_vienna",
+   "name": "维也纳体系",
+   "from": 1815,
+   "to": 1848,
+   "lane": 0,
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "p_1848",
+   "name": "1848 年革命",
+   "from": 1848,
+   "to": 1849,
+   "lane": 0,
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "p_unif",
+   "name": "民族统一战争",
+   "from": 1859,
+   "to": 1871,
+   "lane": 0,
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "p_imp",
+   "name": "帝国主义时代",
+   "from": 1871,
+   "to": 1914,
+   "lane": 0,
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "p_ir1",
+   "name": "第一次工业革命",
+   "from": 1760,
+   "to": 1840,
+   "lane": 1,
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "p_ir2",
+   "name": "第二次工业革命",
+   "from": 1870,
+   "to": 1914,
+   "lane": 1,
+   "sources": [],
+   "verified": false
+  }
+ ]
 }

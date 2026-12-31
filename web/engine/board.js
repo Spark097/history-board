@@ -25,7 +25,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
   const colors = new Map(pack.regions.map(r => [r.id, darken(regionBase(r))]));
   const art = new Map(pack.kinds.map(k => [k.id, packBase + k.art]));
 
-  const state = { L: null, sel: null, ticks: true, borders: true, view: null, fitZoom: 3, moved: false,
+  const state = { L: null, sel: null, ticks: true, borders: true, periods: true, view: null, fitZoom: 3, moved: false,
     size: [parent.clientWidth || 1, parent.clientHeight || 1] };
   const lighting = new LightingEffect({
     amb: new AmbientLight({ color: [255, 248, 235], intensity: 0.95 }),
@@ -60,7 +60,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       .map(d => ({ path: [[d.x - d.nx * 0.9, d.y - d.ny * 0.9, 0.02], [d.x - d.nx * 1.7, d.y - d.ny * 1.7, 0.02]] }));
   }
 
-  let data = { cells: [], icons: [], borders: [], decades: [] };
+  let data = { cells: [], icons: [], borders: [], decades: [], periods: [] };
   const cellPx = () => (state.view ? Math.pow(2, state.view.zoom) * R : 10);
   const lineStep = () => Math.max(0, Math.min(5, Math.round((cellPx() - 2) / 3)));  // 0–5 档，格子太小时不描边
   const lineColor = () => [...INK, [0, 50, 90, 140, 200, 255][lineStep()]];
@@ -79,6 +79,12 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
         id: 'borders', data: data.borders, visible: state.borders && lineStep() > 0,
         getPath: d => d.path.map(p => [p[0], p[1], heightOf(d.cell) + 0.01]),
         getColor: [70, 62, 52], getWidth: lineStep() > 2 ? 2 : 1, widthUnits: 'pixels', updateTriggers: { getPath: trig },
+      }),
+      // 时期带：画在地面上，中性色（颜色只表示区域）
+      new PolygonLayer({
+        id: 'periods', data: data.periods, visible: state.periods, getPolygon: d => d.polygon, filled: true, stroked: true,
+        getFillColor: d => (d.lane % 2 ? [120, 108, 84, 46] : [92, 82, 64, 62]), getLineColor: [92, 82, 64, 210],
+        getLineWidth: 1.2, lineWidthUnits: 'pixels',
       }),
       new PathLayer({ id: 'decades', data: data.decades, visible: state.ticks, getPath: d => d.path, getColor: [70, 62, 52], getWidth: 1.5, widthUnits: 'pixels' }),
       new IconLayer({
@@ -141,7 +147,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       data = {
         cells: L.cells.map(d => Object.assign(d, { poly: hexPolygon(d.x, d.y, undefined, d.rot) })),
         icons: L.cells.filter(d => d.event && art.has(d.event.kind)).map(d => ({ cell: d, kind: d.event.kind, url: art.get(d.event.kind) })),
-        borders: borderPaths(L), decades: decadeLines(L),
+        borders: borderPaths(L), decades: decadeLines(L), periods: L.periods,
       };
       if (state.sel && state.sel.eventId && !L.byEvent.has(state.sel.eventId)) state.sel = null;
       refit();

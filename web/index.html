@@ -19,6 +19,9 @@
     text-shadow:0 0 3px var(--paper),0 0 3px var(--paper),0 0 6px var(--paper); will-change:transform; }
   .lab.yr { font-size:13px; margin:-10px 0 0 -18px; width:36px; text-align:center; color:#4a463d; }
   .lab.yr.edge { color:var(--ink); }
+  .lab.pd { font-size:12px; font-weight:600; color:#3d382f; translate:-50% -50%; white-space:nowrap; text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 2px var(--bg); }
+  .lab.pd small { display:none; font-weight:400; color:#6b6457; margin-left:3px; }
+  .lab.pd.full small { display:inline; }
   .lab.rg { font-size:12px; line-height:1; translate:-50% -50%; }
   #bar { position:fixed; z-index:3; top:10px; left:10px; right:10px; display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px;
     background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:6px 12px; pointer-events:auto; max-width:max-content; }
@@ -48,7 +51,7 @@
     #bar h1 { font-size:14px; width:100%; }
     #stat { display:none; }
     #side { top:auto; left:0; right:0; bottom:0; width:auto; max-height:46vh; border-radius:12px 12px 0 0; padding:12px 14px calc(12px + env(safe-area-inset-bottom)); }
-    .lab.rg, .lab.yr { font-size:11px; }
+    .lab.rg, .lab.yr, .lab.pd { font-size:11px; }
   }
 </style>
 </head>
@@ -60,6 +63,7 @@
   <select id="pack" aria-label="选择世纪"></select>
   <label><input type="checkbox" id="t-ticks" checked>刻度线</label>
   <label><input type="checkbox" id="t-borders" checked>区域边框</label>
+  <label><input type="checkbox" id="t-periods" checked>时期</label>
   <label><input type="checkbox" id="t-test">测试数据</label>
   <button id="reset" type="button">复位</button>
   <span id="stat"></span>

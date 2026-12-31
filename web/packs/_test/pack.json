@@ -40,5 +40,25 @@
    "id": "g1",
    "name": "甲组"
   }
+ ],
+ "periods": [
+  {
+   "id": "p_a",
+   "name": "甲期",
+   "from": 1915,
+   "to": 1918,
+   "lane": 0,
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "p_b",
+   "name": "乙期",
+   "from": 1910,
+   "to": 1917,
+   "lane": 1,
+   "sources": [],
+   "verified": false
+  }
  ]
 }

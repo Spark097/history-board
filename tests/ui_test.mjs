@@ -62,6 +62,10 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   const total = await page.evaluate(() => __app.layout.clusters.length);
   ok(shown >= total * 0.6, `桌面：区域名只显示了 ${shown}/${total} 个`);
   console.log(`桌面首屏：区域名显示 ${shown}/${total} 个`);
+  const pdShown = await page.$$eval('.lab.pd', els => els.filter(e => e.style.display !== 'none').length);
+  const pdTotal = await page.evaluate(() => __app.layout.periods.length);
+  ok(pdTotal > 0 && pdShown >= pdTotal - 1, `桌面：时期名只显示了 ${pdShown}/${pdTotal} 个`);
+  console.log(`桌面首屏：时期名显示 ${pdShown}/${pdTotal} 个`);
 
   // 点 1848 年 "巴黎二月革命"（c19 里的 e049）：先找到格子的屏幕位置
   const target = await page.evaluate(() => {

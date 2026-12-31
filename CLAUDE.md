@@ -7,7 +7,7 @@
 - `web/engine/`：通用代码，不认识任何世纪。不许出现年份常量、区域名、类别名（`tests/layout_test.mjs` 会查）。
   - `layout.js`：纯函数，事件 → 格子坐标（跑道环、区域簇和区域名空位），Node 里可测；`cellAt(年份, 第几格)` 给以后的思想家、问题零件用，摞外的位置也能算。
   - `board.js`：deck.gl 图层、相机、光照。`ui.js`：开关、侧栏、提示框、HTML 标签层。
-- `web/packs/<id>/`：每个世纪一个包。`pack.json`（范围、区域及其单字简称 `short`、类别、事件组、配色）、`events.json`、`art/*.svg`。
+- `web/packs/<id>/`：每个世纪一个包。`pack.json`（范围、区域及其单字简称 `short`、类别、事件组、时期 `periods`、配色）、`events.json`、`art/*.svg`。
   - `packs/index.json` 列出切换器里的包；`_test` 是验收用的假包，不列进去，只能 `?pack=_test` 打开。
 - `web/vendor/`：第三方库原样放进仓库（deck.gl 9.4.2），没有构建步骤。
 
@@ -15,7 +15,7 @@
 
 - `events.json` 人工编辑。区域按**事件发生地**算，不按主导方。
 - 没核对出处的事件 `verified: false`；`verified: true` 必须有出处。
-- 事件组 id 一律 `g_` 开头，免得和类别 id 混。
+- 事件组 id 一律 `g_` 开头，时期 id 一律 `p_` 开头，免得和类别 id 混。时期和事件一样有 `sources`、`verified`。
 - `problems`、`thinkers` 本期留空数组，给后几期用。
 - `art/*.svg` 由 `pipeline/draw_models.py` 生成，要改就改脚本再跑：`python3 -I pipeline/draw_models.py web/packs/c19/art`
 
