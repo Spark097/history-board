@@ -496,6 +496,8 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       problemsOf(L);
       if (state.sel && state.sel.eventId && !L.byEvent.has(state.sel.eventId)) state.sel = null;
       home.rotationX = L.tilt ?? 48;
+      const disc = L.mode === 'disc';   // 圆盘：手势不转盘面，旋转只由 ↺↻ 按钮做
+      deckgl.setProps({ controller: { dragMode: 'pan', dragPan: true, dragRotate: !disc, touchRotate: !disc, scrollZoom: true, touchZoom: true, inertia: true } });
       refit();
       if (first || turned || !state.moved) this.reset(false);
       deckgl.setProps({ layers: layers() });
@@ -514,23 +516,17 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       const lo = state.fitZoom - 0.5, f = fitBox(pts, box, lo, Math.max(lo, Math.log2(MODEL_MIN_PX * 2.2 / R)), state.view);
       setView({ ...state.view, ...f }, true);
     },
-    // 一个区域的扇形（它所有阶段格子）装满屏幕上 box 这块区域：推近镜头，图跟着变大
-    // 一个区域的扇形（它所有阶段格子）装满屏幕上 box 这块区域：先把扇形转到正上方（格子的厚度朝上下，横幅的图能放大一半），再推近镜头
+    // 一个区域的扇形（它所有阶段格子）装满屏幕上 box 这块区域：只平移和缩放，不转盘面（旋转只由 ↺↻ 按钮做）
     frameRegion(region, box) {
       const cs = ((state.L && state.L.stageCells) || []).filter(c => c.region === region); if (!cs.length) return;
-      if (this.rotBefore == null) this.rotBefore = home.rotationOrbit || 0;
-      const a0 = Math.min(...cs.map(c => c.a0)), a1 = Math.max(...cs.map(c => c.a1)), mid = polW(50, (a0 + a1) / 2);
-      // 两个转向里挑让扇形中点落在盘心正上方的那个
-      const phi = Math.atan2(mid[1], mid[0]) * 180 / Math.PI, cands = [90 - phi, phi - 90];
-      const up = rot => { const vp = view.makeViewport({ width: state.size[0], height: state.size[1], viewState: { ...state.view, rotationOrbit: rot } }), o = vp.project([0, 0, 0]), q = vp.project([mid[0], mid[1], 0]); return Math.abs(q[0] - o[0]) - (o[1] - q[1]); };
-      const rot = cands.sort((p, q) => up(p) - up(q))[0];
-      home.rotationOrbit = rot; refit();
       const pts = cs.flatMap(c => c.polygon.map(([x, y]) => [x, y, 0]));
-      const f = fitBox(pts, box, state.fitZoom, state.fitZoom + 4, { ...state.view, rotationOrbit: rot });
-      state.moved = true; setView({ ...state.view, rotationOrbit: rot, ...f }, true);
+      const f = fitBox(pts, box, state.fitZoom, state.fitZoom + 4, state.view);
+      state.moved = true; setView({ ...state.view, ...f }, true);
     },
-    // 退出聚焦：转回聚焦前的方向，装回全景
-    unframe() { if (this.rotBefore != null) { home.rotationOrbit = this.rotBefore; this.rotBefore = null; refit(); } this.reset(); },
+    // 退出聚焦：装回全景，方向不变
+    unframe() { this.reset(); },
+    // 镜头比全景推近了多少（以 2 为底的倍数；0 = 全景）
+    zoomOverFit() { return state.view ? state.view.zoom - state.fitZoom : 0; },
     setInsets(v) { insets = { ...insets, ...v }; if (state.L) { refit(); if (!state.moved) this.reset(false); } },
     toggle(name, on) { state[name] = on; deckgl.setProps({ layers: layers() }); },
     // 绕盘心转 deg 度（正数逆时针），转完整盘重新装进画面

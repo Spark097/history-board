@@ -23,7 +23,7 @@ const server = createServer((q, s) => {
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const url = `http://127.0.0.1:${server.address().port}/`;
-const IMG_FOCUS_MIN = 85;   // 聚焦一国后阶段图短边至少这么多像素（电脑）
+const IMG_FOCUS_MIN = 40;   // 聚焦一国后阶段图短边至少这么多像素（电脑）；不转盘面，横放的扇区放不大（用户定：不旋转优先）
 const shots = root + 'out/shots/';
 mkdirSync(shots, { recursive: true });
 
@@ -146,6 +146,21 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
     await page.waitForTimeout(300);
     ok(await page.evaluate(() => __app.layout.cells.every(c => !c.event || __board.heightOf(c) < 0.5)), `桌面：再点图例 ${id} 没有取消高亮`);
   }
+  // 点扇区 → 点棋子 → 点空白处：盘面旋转角一直不变；点棋子前后镜头不动；卡片上有"在盘上显示整组"
+  {
+    const cam = () => page.evaluate(() => { const v = __board.view; return { rot: +(v.rotationOrbit || 0).toFixed(3), x: +v.target[0].toFixed(3), y: +v.target[1].toFixed(3), z: +v.zoom.toFixed(3) }; });
+    const rot0 = (await cam()).rot;
+    await page.evaluate(() => __board.onRegion('fr')); await page.waitForTimeout(1200);
+    const a = await cam();
+    const fr = await page.evaluate(() => { const p = __board.pieceOf('e057') || __board.pieceOf(__app.events.find(x => x.region === 'fr' && x.group && __board.pieceOf(x.id)).id); return p && { x: p.x, y: p.y }; });
+    await page.mouse.click(fr.x, fr.y); await page.waitForTimeout(1200);
+    const b = await cam(), card = await page.evaluate(() => ({ open: !document.querySelector('#side').hidden, all: !!document.querySelector('#side .showall') }));
+    await page.evaluate(() => __board.deck.props.onClick({ object: null })); await page.waitForTimeout(1200);
+    const c = await cam();
+    ok(a.rot === rot0 && b.rot === rot0 && c.rot === rot0, `桌面：点扇区/棋子/空白时盘面转了（${rot0} → ${a.rot} → ${b.rot} → ${c.rot}）`);
+    ok(card.open && b.x === a.x && b.y === a.y && b.z === a.z, `桌面：推近后点棋子镜头动了，或卡片没开（${JSON.stringify(a)} → ${JSON.stringify(b)}）`);
+    ok(card.all, '桌面：卡片上没有"在盘上显示整组"按钮');
+  }
   // 电脑上图例整个放得下（不用滚动）
   ok(await page.$eval('#legend', e => e.scrollHeight <= e.clientHeight + 1), '桌面：图例放不下，要滚动才看得全');
   // 环不能被图例挡住
@@ -219,11 +234,11 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   ok(Math.abs(v1.x - v0.x) < 0.01, `桌面：拖动后俯仰角变了（${v0.x} → ${v1.x}）`);
   ok(Math.abs(v1.o - v0.o) < 0.5, '桌面：左键拖动转了方向（应该是平移）');
   ok(Math.hypot(v1.c[0] - v0.c[0], v1.c[1] - v0.c[1]) > 40, '桌面：左键拖动没有平移圆盘');
-  // Shift + 拖动 = 旋转，俯仰角仍然不变
+  // 圆盘：Shift + 拖动也不转盘面（旋转只由 ↺↻ 按钮做），俯仰角不变
   await page.keyboard.down('Shift'); await page.mouse.move(640, 600); await page.mouse.down(); await page.mouse.move(840, 600, { steps: 8 }); await page.mouse.up(); await page.keyboard.up('Shift');
   await page.waitForTimeout(800);
   const v2 = await page.evaluate(() => ({ x: __board.view.rotationX, o: __board.view.rotationOrbit }));
-  ok(Math.abs(v2.o - v1.o) > 10, '桌面：Shift + 拖动没有转动圆盘');
+  ok(Math.abs(v2.o - v1.o) < 0.01, '桌面：Shift + 拖动转动了圆盘');
   ok(Math.abs(v2.x - v0.x) < 0.01, '桌面：Shift + 拖动改了俯仰角');
   // 往各个方向使劲拖（全景缩放下）：盘心始终留在视口里
   for (const [dx, dy] of [[900, 0], [-1800, 0], [0, 900], [0, -1800], [1200, 1200]]) {
