@@ -23,6 +23,7 @@ const server = createServer((q, s) => {
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const url = `http://127.0.0.1:${server.address().port}/`;
+const IMG_FOCUS_MIN = 85;   // 聚焦一国后阶段图短边至少这么多像素（电脑）
 const shots = root + 'out/shots/';
 mkdirSync(shots, { recursive: true });
 
@@ -65,14 +66,17 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   const total = await page.evaluate(() => __app.layout.clusters.length);
   ok(shown >= total * 0.6, `桌面：区域名只显示了 ${shown}/${total} 个`);
   // 底图：每个有阶段的国家都铺了图；全景时没有文字压在图像主体上；全景是圆点，放大后才是模型
-  const base = await page.evaluate(() => ({ cells: (__board.layout.stageCells || []).length, big: (__board.layout.stageCells || []).filter(c => !c.small).length, subjects: __board.subjects.length, models: __board.modelsOn() }));
-  ok(base.cells > 0 && base.subjects === base.big, `桌面：够大的底图格子 ${base.big} 个，铺上图的 ${base.subjects} 个`);
+  const base = await page.evaluate(() => ({ cells: (__board.layout.stageCells || []).length, big: __board.frames.filter(f => f.shown).length, subjects: __board.subjects.length, models: __board.modelsOn() }));
+  ok(base.cells > 0 && base.big >= 6 && base.subjects === base.big, `桌面：放得下图的格子 ${base.big} 个，算了主体的 ${base.subjects} 个`);
   // 圆点不压图像主体（主体框里一个圆点都没有）
+  // 浮雕格子都加载出来了（网格、贴图）
+  const rel = await page.evaluate(async () => { await __board.reliefReady; return { n: __board.reliefs.size, want: (__app.pack.reliefs || []).length }; });
+  ok(rel.n === rel.want, `桌面：浮雕格子只加载了 ${rel.n}/${rel.want} 块`);
   const dotOnSub = await page.evaluate(() => __board.dotPositions().filter(d => __board.onSubjectAt(d.x, d.y)).map(d => d.id));
   ok(dotOnSub.length === 0, `桌面：有圆点压在图像主体上：${dotOnSub.join('、')}`);
   // 圆点按问题着色：属于问题的是问题色，不属于的是灰色
   const colorOk = await page.evaluate(() => { const D = __board.dotPositions(), gray = D.filter(d => d.color.join() === '150,154,160').length, cols = new Set(D.map(d => d.color.join())); return { gray, cols: cols.size, probs: __app.events ? 0 : 0 }; });
-  ok(colorOk.gray > 0 && colorOk.cols >= 6, `桌面：圆点颜色不对（灰 ${colorOk.gray} 颗，${colorOk.cols} 种颜色）`);
+  ok(colorOk.gray > 0 && colorOk.cols >= 4, `桌面：圆点颜色不对（灰 ${colorOk.gray} 颗，${colorOk.cols} 种颜色）`);
   // 阶段名不用按住就看得到：一国一块，写在扇区外沿
   const sgShown = await page.$$eval('.lab.sg', els => els.filter(e => e.style.display !== 'none').length);
   ok(sgShown >= base.cells / 4, `桌面：阶段名只写出了 ${sgShown} 国`);
@@ -129,8 +133,13 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
     }, [key, id]);
     ok(r.n > 0 && r.up && r.rest, `桌面：图例点了 ${key}=${id}，抬起的格子不对`);
     ok(await btn.getAttribute('aria-pressed') === 'true', `桌面：图例按钮 ${id} 没显示按下`);
-    if (key === 'region') await page.screenshot({ path: shots + 'desktop-legend.png' });
-    if (key === 'region') { const share = await page.evaluate(id => { const S = __board.layout.sectors, s = S.find(x => x.region === id), tot = S.reduce((t, x) => t + x.a1 - x.a0, 0); return (s.a1 - s.a0) / tot; }, id); ok(share >= 0.5 - 1e-6, `桌面：点图例里的国家后，它的扇形只占 ${(share * 100) | 0}%，没有展开`); }
+    if (key === 'region') {
+      // 点了国家：镜头推近、扇形转到上方，它的阶段图整幅显示出来、变大
+      await page.waitForTimeout(900); await page.waitForFunction(() => __board.baseReady, null, { timeout: 20000 }); await page.waitForTimeout(300);
+      await page.screenshot({ path: shots + 'desktop-legend.png' });
+      const sz = await page.evaluate(id => __board.frames.filter(f => f.id.startsWith('s_' + id + '_') || __board.layout.stageCells.find(c => c.id === f.id).region === id).map(f => { const P = q => __board.project([...q, 0]), a = P(f.tl), c = P(f.br); return { id: f.id, s: Math.min(c[0] - a[0], c[1] - a[1]), shown: f.shown }; }), id);
+      ok(sz.length && sz.every(x => x.shown && x.s >= IMG_FOCUS_MIN), `桌面：聚焦 ${id} 后阶段图太小：${sz.map(x => x.id + ' ' + (x.s | 0) + 'px').join('、')}`);
+    }
     await btn.click();
     await page.waitForTimeout(300);
     ok(await page.evaluate(() => __app.layout.cells.every(c => !c.event || __board.heightOf(c) < 0.5)), `桌面：再点图例 ${id} 没有取消高亮`);
@@ -142,8 +151,9 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
 
   // 点 1848 年 "巴黎二月革命"（c19 里的 e049）：先找到格子的屏幕位置
   const target = await page.evaluate(() => {
-    const L = __app.layout, e = __app.events.find(x => x.year === 1848 && x.group);
-    const cell = L.byEvent.get(e.id), [x, y] = __board.project([cell.x, cell.y, __board.heightOf(cell)]);
+    // 点的是圆点实际画的位置（压在图像主体上的圆点会沿年份圈挪开）
+    const L = __app.layout, dots = __board.dotPositions(), e = __app.events.find(x => x.year === 1848 && x.group && dots.some(d => d.id === x.id));
+    const d = dots.find(q => q.id === e.id), [x, y] = __board.project([d.x, d.y, 0.09]);
     return { id: e.id, group: e.group, x, y };
   });
   await page.mouse.click(target.x, target.y);
@@ -227,20 +237,23 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   ok(far === 0, `桌面：转 45° 后有 ${far} 个年份字离年份路太远`);
   await page.click('#rot-r'); await page.click('#rot-r'); await page.waitForTimeout(900);
   await page.screenshot({ path: shots + 'desktop-rotated.png' });   // 转过 135°，给设计评审看
-  // 阶段图按极坐标贴进格子：任何旋转角度下，每张图的"上"在屏幕上都朝上（y 分量 < 0）；图的四个角对上格子的四个角
+  // 阶段图：任何旋转角度下都正立（旋转角 = 0）、宽高比和原图一致（误差 < 2%）、整幅落在格子里
   for (let k = 0; k <= 10; k++) {
     if (k) { await page.evaluate(() => __board.rotate(37)); await page.waitForTimeout(700); }
     await page.waitForFunction(() => __board.baseReady, null, { timeout: 20000 });
+    await page.waitForTimeout(200);
     const bad = await page.evaluate(() => {
-      const out = [], near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6;
+      const out = [], P = p => __board.project([...p, 0]);
       for (const f of __board.frames) {
-        const a = __board.project([...f.bottom, 0]), b = __board.project([...f.top, 0]);
-        if (!(b[1] - a[1] < 0)) out.push(f.id + ' 上边朝下');
-        if (![f.tl, f.tr, f.bl, f.br].every(p => f.corners.some(q => near(p, q))) || !f.corners.every(q => [f.tl, f.tr, f.bl, f.br].some(p => near(p, q)))) out.push(f.id + ' 四角没对上');
+        const tl = P(f.tl), tr = P(f.tr), bl = P(f.bl), br = P(f.br);
+        const w = tr[0] - tl[0], h = bl[1] - tl[1], ang = Math.atan2(tr[1] - tl[1], tr[0] - tl[0]) * 180 / Math.PI;
+        if (!(w > 0 && h > 0) || Math.abs(ang) > 0.5 || Math.abs(bl[0] - tl[0]) > 0.5) out.push(`${f.id} 不正（${ang.toFixed(1)}°）`);
+        if (Math.abs((w / h) / (f.iw / f.ih) - 1) > 0.02) out.push(`${f.id} 宽高比 ${(w / h).toFixed(3)} ≠ ${(f.iw / f.ih).toFixed(3)}`);
+        if (![f.tl, f.tr, f.bl, f.br].every(p => __board.inCellOf(f.id, p))) out.push(f.id + ' 出了格子');
       }
       return { out, n: __board.frames.length, rot: Math.round(__board.view.rotationOrbit) };
     });
-    ok(bad.n > 0 && !bad.out.length, `桌面：转到 ${bad.rot}° 时阶段图方向不对：${bad.out.join('、')}`);
+    ok(bad.n > 0 && !bad.out.length, `桌面：转到 ${bad.rot}° 时阶段图不对：${bad.out.join('、')}`);
   }
   await page.click('#reset'); await page.waitForTimeout(800);
   await page.click('#reset'); await page.waitForTimeout(800);

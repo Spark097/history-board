@@ -182,9 +182,6 @@ export function layout(pack, events, { portrait = false, mode = 'disc', focus = 
 
 // 放射盘（样图）：时间沿半径往外走，每个区域占一块扇形；有事件的年份占一整格，空年份只占一小段。
 // 留一块扇形缺口给年份刻度（一条从圆心往外的路）和时期带。
-// 底图格子的最小尺寸（世界坐标，格子半径 1）：比这窄的格子不铺图
-const SMALL_CELL = 10;
-
 export function discLayout(pack, events, { focus = null, K: fixedK = null } = {}) {
   // 聚焦：先按平常排一遍定下 K（盘的大小不变），再让聚焦的扇形占一半，别的扇形压窄
   if (focus && fixedK == null) { const base = discLayout(pack, events); if (!base.sectors.some(s => s.region === focus)) return base; return discLayout(pack, events, { focus, K: base.K }); }
@@ -297,12 +294,11 @@ export function discLayout(pack, events, { focus = null, K: fixedK = null } = {}
     for (let i = 0; i < 5; i++) for (let j = 0; j < 9; j++) { const q = pol(r0 + (r1 - r0) * (0.08 + 0.84 * i / 4), a0 + (a1 - a0) * (0.06 + 0.88 * j / 8)); foot.push({ x: q.x, y: q.y }); }
     foot.sort((p, q) => Math.hypot(q.x - c.x, q.y - c.y) - Math.hypot(p.x - c.x, p.y - c.y));
     const label = pol(r0 + 1.6, mid);
-    // 格子太窄（径向厚度或中线弧长不到 SMALL_CELL）：图裁出来认不出，不铺图，改成纯色＋这一格里最多的那类事的图标
-    const small = Math.min(r1 - r0, (a1 - a0) * rm) < SMALL_CELL;
+    // 这一格里最多的那类事：图放不下时（格子在屏幕上太小）画它的图标
     const own = cells.filter(d => d.event && d.region === st.region && !d.event.paths && !d.event.answers && d.year >= st.from && (d.year < st.to || st.to >= y1));
     const tally = new Map(); own.forEach(d => tally.set(d.event.kind, (tally.get(d.event.kind) || 0) + 1));
     const icon = [...tally].sort((p, q) => q[1] - p[1])[0]?.[0] || null;
-    stageCells.push({ ...st, r0, r1, a0, a1, polygon: ring(r0, r1, a0, a1), center: { x: c.x, y: c.y }, foot, labelAt: { x: label.x, y: label.y }, small, icon });
+    stageCells.push({ ...st, r0, r1, a0, a1, polygon: ring(r0, r1, a0, a1), center: { x: c.x, y: c.y }, foot, labelAt: { x: label.x, y: label.y }, icon });
   }
   // 各国阶段名的列表写在扇区外沿（盘外）：候选位置是扇区外沿上的几点，n 是朝外的方向
   const stageRims = [...new Set(stageCells.map(c => c.region))].map(region => {

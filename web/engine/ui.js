@@ -28,6 +28,7 @@ async function main() {
   const tests = testEvents(pack);
 
   const board = createBoard({ parent: $('stage'), pack, packBase: base, onSelect: select, onView: placeLabels });
+  board.onRegion = r => pick(sel && sel.region === r ? null : { region: r });
   board.onBase = () => placeLabels();
   // 手机上按住一格（半秒）看这一格的阶段名和图的来历；手指一动或松开就收起
   {
@@ -84,8 +85,9 @@ async function main() {
     // 问题名：聚焦一个国家或选中一个问题时，写在问题那一道的中段旁边
     qls = (L.bars || []).map(b => { const q = current.find(x => x.id === b.id); return { b, text: `${q.title} ${b.from}–${b.to}` }; });
     // 阶段名：起始年＋名字，横写在格子外沿，全景也写（不用按住）；写不下时退成注脚（国家简称＋起始年）
-    fts = (L.stageCells || []).map(c => ({ c, text: `${regionOf.get(c.region).short || ''} ${c.from}` }));
+    fts = (L.stageCells || []).map(c => ({ c, text: `${regionOf.get(c.region).short || ''}·${c.short || c.from}` }));   // 格子里的注脚：国家简称·阶段简称（按住格子看全名）
     // 一国的阶段名列成一块，写在扇区外沿（盘外）：第一行国名，下面每行"起始年 阶段名"
+    const narrow = innerWidth < 700;
     sgs = (L.stageRims || []).map(rim => ({ rim, r: regionOf.get(rim.region), list: L.stageCells.filter(c => c.region === rim.region).sort((a, b) => a.from - b.from) }));
     box.innerHTML = years.map(l => `<span class="lab yr${l.edge ? ' edge' : ''}">${esc(l.text)}</span>`).join('')
       + pds.map(l => `<span class="lab pd">${esc(l.name)}<small>${esc(l.span)}</small></span>`).join('')
@@ -94,7 +96,7 @@ async function main() {
       + hss.map(l => `<span class="lab hs">${esc(l.text)}</span>`).join('')
       + qls.map(l => `<span class="lab ql">${esc(l.text)}</span>`).join('')
       + fts.map(l => `<span class="lab ft">${esc(l.text)}</span>`).join('')
-      + sgs.map(l => `<span class="lab sg"><b style="color:${ink(l.r)}">${esc(l.r.name)}</b>${l.list.map(c => `<br><i>${c.from}</i> ${esc(c.name)}`).join('')}</span>`).join('');
+      + sgs.map(l => `<span class="lab sg"><b style="color:${ink(l.r)}">${esc(l.r.name)}</b>${l.list.map(c => `<br><i>${c.from}</i> ${esc(narrow ? c.short || c.name : c.name)}`).join('')}</span>`).join('');   // 手机上写阶段简称，按住格子看全名
     const spans = [...box.querySelectorAll('.lab')];
     const rest = spans;
     years.forEach((l, i) => { l.el = rest[i]; });
@@ -254,19 +256,26 @@ async function main() {
     const on = (key, id) => (sel && sel[key] === id ? 'true' : 'false');
     const regs = pack.regions.map(r => ({ r, c: n('region', r.id) })).filter(x => x.c);
     const kinds = pack.kinds.map(k => ({ k, c: n('kind', k.id) })).filter(x => x.c);
-    const probs = current.filter(e => e.paths && board.problemColor(e.id)).sort((a, b) => pack.regions.findIndex(r => r.id === a.region) - pack.regions.findIndex(r => r.id === b.region) || a.year - b.year);
+    const probs = current.filter(e => e.paths && board.problemColor(e.id));
+    const themes = (pack.themes || []).map(t => ({ t, qs: probs.filter(q => q.theme === t.id) })).filter(x => x.qs.length && board.themeColor(x.t.id));
     const pers = (pack.periods || []).filter(p => p.to >= L.y0 && p.from <= L.y1).sort((a, b) => a.from - b.from || a.lane - b.lane);
     ui.legend.innerHTML = `<h3>区域</h3><p>颜色 = 发生地</p>`
       + regs.map(({ r, c }) => `<button data-region="${esc(r.id)}" aria-pressed="${on('region', r.id)}"><i style="background:rgb(${darken(regionBase(r)).join(',')})"></i><span>${esc(r.name)}</span><small>${c}</small></button>`).join('')
       + `<h3>类别</h3><p>棋子形状 = 哪一类事</p>`
       + kinds.map(({ k, c }) => `<button data-kind="${esc(k.id)}" aria-pressed="${on('kind', k.id)}"><img src="${esc(base + k.art)}" alt=""><span>${esc(k.name)}</span><small>${c}</small></button>`).join('')
-      + (probs.length ? `<h3>${esc(SN[1] || '')}</h3><p>圆点颜色 = 属于哪一个，灰色 = 都不属于</p>` + probs.map(q => `<button data-problem="${esc(q.id)}" aria-pressed="${sel && sel.problem === q.id ? 'true' : 'false'}"><i style="background:rgb(${board.problemColor(q.id).join(',')});border-radius:50%"></i><span>${esc(q.title)}</span></button>`).join('') : '')
+      // 主题图例：颜色 = 属于哪个主题（同一主题的几个问题同色）；点一下亮出这个主题下所有问题的链
+      + (themes.length ? `<h3>主题</h3><p>圆点颜色 = 主题，灰 = 都不属于</p>` + themes.map(({ t, qs }) => `<button data-theme="${esc(t.id)}" aria-pressed="${sel && sel.theme === t.id ? 'true' : 'false'}"><i style="background:rgb(${board.themeColor(t.id).join(',')});border-radius:50%"></i><span>${esc(t.name)}</span><small>${qs.length}</small></button>`).join('') : '')
       ;
     ui.legend.innerHTML = ui.legend.innerHTML.replace('<h3>类别</h3>', '</div><h3>类别</h3>').replace('<p>颜色 = 发生地</p>', '<p>颜色 = 发生地</p><div class="grid">');
     renderEra(pers);
     [...ui.legend.querySelectorAll('button'), ...$('era').querySelectorAll('button')].forEach(b => {
       b.onclick = () => {
         if (b.dataset.problem) { const q = current.find(x => x.id === b.dataset.problem); if (sel && sel.problem === q.id) pick(null); else select(q); return; }
+        if (b.dataset.theme) {
+          const id = b.dataset.theme; if (sel && sel.theme === id) { pick(null); return; }
+          const qs = current.filter(q => q.paths && q.theme === id), chain = new Set(qs.flatMap(q => (chainOf(q) || [q]).map(x => x.id)));
+          pick({ theme: id, chain, links: qs.flatMap(q => linksOf(q)) }); return;
+        }
         if (b.dataset.period) { const p = pack.periods.find(x => x.id === b.dataset.period); pick(sel && sel.period === p.id ? null : { period: p.id, from: p.from, to: p.to, end: p.to >= L.y1 }); return; }
         const key = b.dataset.region ? 'region' : 'kind', id = b.dataset[key];
         pick(sel && sel[key] === id ? null : { [key]: id });
@@ -314,14 +323,20 @@ async function main() {
       });
     }
   }
-  // 图例选中：只换高亮，不动镜头、不开侧栏
+  // 图例选中：换高亮、不开侧栏；选的是国家时镜头推近到它的扇形
+  let framed = null;   // 镜头推近到了哪个国家
   function pick(p) {
-    const had = document.body.classList.contains('has-side');
+    const had = document.body.classList.contains('has-side'), wasFramed = framed; framed = null;
     sel = p;
-    // 点了一个国家：它的扇形展开到一半，别的扇形压窄（盘的大小不变）；取消就恢复
     const f = (p && p.region) || null;
-    if (f !== focusRegion) { focusRegion = f; build(); } board.select(p); renderSide(null); renderLegend(); buildLabels();
-    if (had && L.mode === 'disc') { setInsets(); board.reset(); }
+    // 不再把扇形拉宽（格子只变宽不变厚，图不会变大）：聚焦靠推近镜头
+    if (focusRegion) { focusRegion = null; build(); }
+    board.select(p); renderSide(null); renderLegend(); buildLabels();
+    if (had && L.mode === 'disc') setInsets();
+    // 聚焦一个国家：镜头推近，让它的扇形占满屏幕（扇形只拉宽不加厚，图要靠推近才变大）；取消就退回全景
+    if (L.mode === 'disc' && f) { framed = f; const wide = innerWidth > 640; board.frameRegion(f, wide ? [ui.legend.getBoundingClientRect().right + 20, 130, innerWidth - 20, innerHeight - 20] : [8, 96, innerWidth - 8, innerHeight - 8]); }
+    else if (L.mode === 'disc' && wasFramed) board.unframe();
+    else if (L.mode === 'disc' && had) board.reset();
   }
 
   // ---------- 选择与侧栏 ----------
