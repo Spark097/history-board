@@ -83,9 +83,10 @@ async function main() {
     hss = (L.history || []).map(h => ({ h, text: `${h.year} ${h.label}`, p: [h.at.x, h.at.y, 0.05] }));
     // 问题名：聚焦一个国家或选中一个问题时，写在问题那一道的中段旁边
     qls = (L.bars || []).map(b => { const q = current.find(x => x.id === b.id); return { b, text: `${q.title} ${b.from}–${b.to}` }; });
-    // 底图格子的注脚（国家简称＋起始年，小字，写在格子角上）和阶段名（放大后写在格子里沿）
+    // 阶段名：起始年＋名字，横写在格子外沿，全景也写（不用按住）；写不下时退成注脚（国家简称＋起始年）
     fts = (L.stageCells || []).map(c => ({ c, text: `${regionOf.get(c.region).short || ''} ${c.from}` }));
-    sgs = (L.stageCells || []).map(c => ({ c, text: `${c.name} ${c.from}–${c.to}` }));
+    // 一国的阶段名列成一块，写在扇区外沿（盘外）：第一行国名，下面每行"起始年 阶段名"
+    sgs = (L.stageRims || []).map(rim => ({ rim, r: regionOf.get(rim.region), list: L.stageCells.filter(c => c.region === rim.region).sort((a, b) => a.from - b.from) }));
     box.innerHTML = years.map(l => `<span class="lab yr${l.edge ? ' edge' : ''}">${esc(l.text)}</span>`).join('')
       + pds.map(l => `<span class="lab pd">${esc(l.name)}<small>${esc(l.span)}</small></span>`).join('')
       + regs.map(l => `<span class="lab rg" style="color:${ink(l.r)}"></span>`).join('')
@@ -93,7 +94,7 @@ async function main() {
       + hss.map(l => `<span class="lab hs">${esc(l.text)}</span>`).join('')
       + qls.map(l => `<span class="lab ql">${esc(l.text)}</span>`).join('')
       + fts.map(l => `<span class="lab ft">${esc(l.text)}</span>`).join('')
-      + sgs.map(l => `<span class="lab sg">${esc(l.text)}</span>`).join('');
+      + sgs.map(l => `<span class="lab sg"><b style="color:${ink(l.r)}">${esc(l.r.name)}</b>${l.list.map(c => `<br><i>${c.from}</i> ${esc(c.name)}`).join('')}</span>`).join('');
     const spans = [...box.querySelectorAll('.lab')];
     const rest = spans;
     years.forEach((l, i) => { l.el = rest[i]; });
@@ -127,27 +128,43 @@ async function main() {
       const models = board.modelsOn();
       // 全景时（底图是主角）字也不压图像主体
       const pieces = board.pieceBoxes(), onPiece = a => pieces.some(b => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]) || (!models && board.onSubject(a));
-      // 注脚：国家简称＋年份，写在格子的角上，整个落在自己格子里；选中国家时只写那一国
-      const footed = new Set();
-      for (const l of fts) {
+      // 界面面板挡住的地方不写字
+      for (const id of ['left', 'bar', 'era', 'side']) { const el = $(id); if (el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden') { const r = el.getBoundingClientRect(); if (r.width && r.height) take([r.left, r.top, r.right, r.bottom]); } }
+      for (const l of hss) {
+        if (sel && sel.region !== l.h.region) { l.el.style.display = 'none'; continue; }   // 有选中时，只写选中国家的合流 / 分裂
+        const hw = l.text.length * 5.5 + 3;
         let done = false;
-        if (!(sel && sel.region && sel.region !== l.c.region)) {
-          const hw = l.text.length * 3.6 + 3, hh = 7;
-          // 候选点从离格子中心最远的试起，整个字落进格子里、不压主体和棋子
-          for (const sp of l.c.foot) {
-            const [x, y] = board.project([sp.x, sp.y, 0.05]), a = [x - hw, y - hh, x + hw, y + hh];
-            if (!onScreen(x, y) || hit(a) || !board.inStage(a, l.c) || onPiece(a)) continue;
-            take(a); put(l.el, x, y); done = true; footed.add(l.c.region); break;
+        for (const sp of l.h.spots || [l.h.at]) {
+          const [x, y] = board.project([sp.x, sp.y, 0.05]), a = [x - hw, y - 8, x + hw, y + 8];
+          if (!onScreen(x, y) || a[0] < 2 || a[2] > w - 2 || hit(a) || onPiece(a)) continue;   // 整个写在屏幕里，不被切掉
+          take(a); put(l.el, x, y); done = true; break;
+        }
+        if (!done) l.el.style.display = 'none';
+      }
+      // 阶段名：一国一块，横写在扇区外沿（盘外），整块在屏幕里，不压别的字和圆点。选中国家时只写那一国
+      const named = new Set();
+      for (const l of sgs) {
+        let done = false;
+        if (!(sel && sel.region && sel.region !== l.r.id)) {
+          l.el.style.display = ''; const bw = l.el.offsetWidth, bh = l.el.offsetHeight;
+          for (const sp of l.rim.spots) {
+            const p = [sp.x, sp.y, 0.05], [x0, y0] = board.project(p), [x, y] = push(x0, y0, dirOf(p, [sp.nx, sp.ny]), bw, bh, 2), a = [x - bw / 2, y - bh / 2, x + bw / 2, y + bh / 2];
+            if (a[0] < 2 || a[2] > w - 2 || a[1] < 2 || a[3] > h - 2 || hit(a) || onPiece(a)) continue;
+            take(a); put(l.el, x, y); done = true; named.add(l.r.id); break;
           }
         }
         if (!done) l.el.style.display = 'none';
       }
-      // 阶段名：放大以后才写（全景按住、悬停看）
-      for (const l of sgs) {
+      // 注脚：阶段名那一块写不下的国家，退一步在格子里写国家简称＋起始年
+      for (const l of fts) {
         let done = false;
-        if (models && !(sel && sel.region && sel.region !== l.c.region)) {
-          const [x, y] = board.project([l.c.labelAt.x, l.c.labelAt.y, 0.05]), hw = l.text.length * 6 + 4, a = [x - hw, y - 9, x + hw, y + 9];
-          if (onScreen(x, y) && !hit(a) && !onPiece(a) && board.inStage(a, l.c)) { take(a); put(l.el, x, y); done = true; }
+        if (!named.has(l.c.region) && !(sel && sel.region && sel.region !== l.c.region)) {
+          const hw = l.text.length * 3.2 + 6, hh = 7;
+          for (const sp of l.c.foot) {
+            const [x, y] = board.project([sp.x, sp.y, 0.05]), a = [x - hw, y - hh, x + hw, y + hh];
+            if (!onScreen(x, y) || hit(a) || !board.inStage(a, l.c) || onPiece(a)) continue;
+            take(a); put(l.el, x, y); done = true; break;
+          }
         }
         if (!done) l.el.style.display = 'none';
       }
@@ -212,21 +229,10 @@ async function main() {
         }
         if (!done) l.el.style.display = 'none';
       }
-      for (const l of hss) {
-        if (sel && sel.region !== l.h.region) { l.el.style.display = 'none'; continue; }   // 有选中时，只写选中国家的合流 / 分裂
-        const hw = l.text.length * 5.5 + 3;
-        let done = false;
-        for (const sp of l.h.spots || [l.h.at]) {
-          const [x, y] = board.project([sp.x, sp.y, 0.05]), a = [x - hw, y - 8, x + hw, y + 8];
-          if (!onScreen(x, y) || a[0] < 2 || a[2] > w - 2 || hit(a) || onPiece(a)) continue;   // 整个写在屏幕里，不被切掉
-          take(a); put(l.el, x, y); done = true; break;
-        }
-        if (!done) l.el.style.display = 'none';
-      }
       for (const l of regs) {
         // 有高亮时，没有亮着的格子的那一簇区域名变淡（不隐藏：淡掉的扇形也要认得出是哪国）
         l.el.classList.toggle('dim', !!sel && !l.k.cells.some(c => board.lit(c)));
-        if (footed.has(l.r.id) && !models) { l.el.style.display = 'none'; continue; }   // 注脚里已经有国家简称
+        if (named.has(l.r.id)) { l.el.style.display = 'none'; continue; }   // 阶段名那一块第一行就是国名
         const text = full ? l.r.name : (l.r.short || l.r.name);
         if (text !== l.text) { l.el.textContent = text; l.text = text; }
         const hw = (text.length * fs) / 2 + 2, hh = fs / 2 + 2;
@@ -248,16 +254,19 @@ async function main() {
     const on = (key, id) => (sel && sel[key] === id ? 'true' : 'false');
     const regs = pack.regions.map(r => ({ r, c: n('region', r.id) })).filter(x => x.c);
     const kinds = pack.kinds.map(k => ({ k, c: n('kind', k.id) })).filter(x => x.c);
+    const probs = current.filter(e => e.paths && board.problemColor(e.id)).sort((a, b) => pack.regions.findIndex(r => r.id === a.region) - pack.regions.findIndex(r => r.id === b.region) || a.year - b.year);
     const pers = (pack.periods || []).filter(p => p.to >= L.y0 && p.from <= L.y1).sort((a, b) => a.from - b.from || a.lane - b.lane);
     ui.legend.innerHTML = `<h3>区域</h3><p>颜色 = 发生地</p>`
       + regs.map(({ r, c }) => `<button data-region="${esc(r.id)}" aria-pressed="${on('region', r.id)}"><i style="background:rgb(${darken(regionBase(r)).join(',')})"></i><span>${esc(r.name)}</span><small>${c}</small></button>`).join('')
       + `<h3>类别</h3><p>棋子形状 = 哪一类事</p>`
       + kinds.map(({ k, c }) => `<button data-kind="${esc(k.id)}" aria-pressed="${on('kind', k.id)}"><img src="${esc(base + k.art)}" alt=""><span>${esc(k.name)}</span><small>${c}</small></button>`).join('')
+      + (probs.length ? `<h3>${esc(SN[1] || '')}</h3><p>圆点颜色 = 属于哪一个，灰色 = 都不属于</p>` + probs.map(q => `<button data-problem="${esc(q.id)}" aria-pressed="${sel && sel.problem === q.id ? 'true' : 'false'}"><i style="background:rgb(${board.problemColor(q.id).join(',')});border-radius:50%"></i><span>${esc(q.title)}</span></button>`).join('') : '')
       ;
     ui.legend.innerHTML = ui.legend.innerHTML.replace('<h3>类别</h3>', '</div><h3>类别</h3>').replace('<p>颜色 = 发生地</p>', '<p>颜色 = 发生地</p><div class="grid">');
     renderEra(pers);
     [...ui.legend.querySelectorAll('button'), ...$('era').querySelectorAll('button')].forEach(b => {
       b.onclick = () => {
+        if (b.dataset.problem) { const q = current.find(x => x.id === b.dataset.problem); if (sel && sel.problem === q.id) pick(null); else select(q); return; }
         if (b.dataset.period) { const p = pack.periods.find(x => x.id === b.dataset.period); pick(sel && sel.period === p.id ? null : { period: p.id, from: p.from, to: p.to, end: p.to >= L.y1 }); return; }
         const key = b.dataset.region ? 'region' : 'kind', id = b.dataset[key];
         pick(sel && sel[key] === id ? null : { [key]: id });

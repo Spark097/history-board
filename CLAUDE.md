@@ -18,12 +18,12 @@
 - `events.json` 人工编辑。区域按**事件发生地**算，不按主导方。
 - 没核对出处的事件 `verified: false`；`verified: true` 必须有出处。
 - 事件组 id 一律 `g_` 开头，时期 id 一律 `p_` 开头，问题 `q_`、著作 `w_`、跨国主题 `t_`，免得和类别 id 混。时期和事件一样有 `sources`、`verified`。
-- `events.json` 里除了 `events`，还有 `problems`（`q_` 开头，`from` 列出引出它的事件）和 `works`（著作，`w_` 开头，`answers` 列出它回应的问题），见 SPEC 第 17、19 节。问题线有起止（`to`）、困境 / 出路 / 后来怎样（`plight` / `paths` / `outcome`）。现在填了英、法、德、意，全部待核对。目标和阶段见 `ROADMAP.md`。
+- `events.json` 里除了 `events`，还有 `problems`（`q_` 开头，`from` 列出引出它的事件）和 `works`（著作，`w_` 开头，`answers` 列出它回应的问题），见 SPEC 第 17、19 节。问题线有起止（`to`）、困境 / 出路 / 后来怎样（`plight` / `paths` / `outcome`）。现在填了英、法、德、意，全部待核对。阶段（`s_` 开头）在 `pack.json` 的 `stages`，每张候选图要有来源、内容说明、年代；`python3 -I pipeline/review.py web/packs/c19 > REVIEW.md` 重新生成待选清单。目标和阶段见 `ROADMAP.md`。
 - `art/*.svg` 由 `pipeline/draw_models.py` 生成，要改就改脚本再跑：`python3 -I pipeline/draw_models.py web/packs/c19/art`
 
 ## 零件
 
-地图上的任何符号，动手前先读 `PARTS.md`。颜色只表示区域；事件类别只靠模型形状。红色 #c0392b 只给街垒上的旗子。
+地图上的任何符号，动手前先读 `PARTS.md`。扇形和底座的颜色表示区域，圆点的颜色表示它属于哪个问题（不属于的灰色）；事件类别靠模型形状或圆章上的图标。红色 #c0392b 只给街垒上的旗子。
 
 ## 工作流程
 

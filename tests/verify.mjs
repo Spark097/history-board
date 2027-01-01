@@ -114,6 +114,9 @@ for (const id of dirs) {
       if (!c.source || !/^https:\/\//.test(c.source)) bad(id, `${w}：没有来源（source）`);
       if (!c.license) bad(id, `${w}：没有版权依据（license）`);
       if (!c.title) bad(id, `${w}：没有图名`);
+      if (!c.desc) bad(id, `${w}：没有内容说明（desc，画的是什么）`);
+      if (!c.made) bad(id, `${w}：没有成画 / 拍摄年代（made）`);
+      if (!(c.depicts >= st.from && c.depicts <= st.to)) bad(id, `${w}：画的事（${c.depicts}）不在本阶段 ${st.from}–${st.to} 里`);   // 画的事的年份；首尾两年算在内
       if (c.focus && !(c.focus.length === 4 && c.focus[0] < c.focus[2] && c.focus[1] < c.focus[3] && c.focus.every(v => v >= 0 && v <= 1))) bad(id, `${w}：focus 要是 [x0, y0, x1, y1]，0–1`);
       const f = new URL(`${id}/${c.src}`, root);
       if (!/\.webp$/.test(c.src || '')) bad(id, `${w}：图片要是 webp`);

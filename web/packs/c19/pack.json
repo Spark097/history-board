@@ -388,7 +388,10 @@
       0.26,
       0.74,
       0.74
-     ]
+     ],
+     "desc": "特拉法加海战：两支帆船舰队交火",
+     "depicts": 1805,
+     "made": "1836"
     },
     {
      "title": "夜色中的科尔布鲁克代尔（卢泰尔堡，1801）",
@@ -404,7 +407,10 @@
       0.205,
       0.55,
       0.645
-     ]
+     ],
+     "desc": "科尔布鲁克代尔的炼铁炉在夜里冒火",
+     "depicts": 1801,
+     "made": "1801"
     }
    ],
    "sources": [],
@@ -419,40 +425,47 @@
    "image": 0,
    "candidates": [
     {
-     "title": "彼得卢屠杀（1819 年版画）",
+     "title": "矿井里拖煤车的童工（1842 年议会童工调查报告插图）",
      "src": "base/s_uk_2_a.webp",
-     "source": "https://commons.wikimedia.org/wiki/File%3APeterloo_Massacre.png",
-     "file": "Peterloo_Massacre.png",
-     "license": "Public domain; PDM",
-     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "source": "https://commons.wikimedia.org/wiki/File%3ACoaltub.png",
+     "file": "Coaltub.png",
+     "license": "Public domain",
+     "basis": "维基共享资源标为「Public domain」",
      "author": "",
      "date": "",
      "focus": [
-      0.26,
-      0.26,
-      0.74,
-      0.74
-     ]
+      0.5,
+      0.25,
+      0.9,
+      0.68
+     ],
+     "desc": "一个孩子在低矮的矿道里趴着拖煤车，腰上拴着链子",
+     "depicts": 1842,
+     "made": "1842"
     },
     {
-     "title": "肯宁顿公地宪章派大集会（基尔伯恩，1848 年照片）",
+     "title": "斯蒂芬森的火箭号机车",
      "src": "base/s_uk_2_b.webp",
-     "source": "https://commons.wikimedia.org/wiki/File%3AChartist_meeting%2C_Kennington_Common.jpg",
-     "file": "Chartist_meeting,_Kennington_Common.jpg",
-     "license": "Public domain; PDM",
-     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "source": "https://commons.wikimedia.org/wiki/File%3AStephenson%27s_Rocket_drawing.jpg",
+     "file": "Stephenson's_Rocket_drawing.jpg",
+     "license": "Public domain",
+     "basis": "维基共享资源标为「Public domain」",
      "author": "",
      "date": "",
      "focus": [
-      0.3,
-      0.345,
+      0.05,
+      0.1,
       0.7,
-      0.705
-     ]
+      0.9
+     ],
+     "desc": "火箭号蒸汽机车和两个司机",
+     "depicts": 1829,
+     "made": "约 1830"
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "note": "原来的彼得卢版画、宪章派集会照片人太多、认不出，换成这两张。"
   },
   {
    "id": "s_uk_3",
@@ -463,20 +476,23 @@
    "image": 0,
    "candidates": [
     {
-     "title": "1851 年万国博览会开幕",
+     "title": "海德公园里的水晶宫（万国博览会，迪金森画册）",
      "src": "base/s_uk_3_a.webp",
-     "source": "https://commons.wikimedia.org/wiki/File%3AThe_great_industrial_exhibition_of_1851._Plate_1._The_inauguration_LCCN2003665157.jpg",
-     "file": "The_great_industrial_exhibition_of_1851._Plate_1._The_inauguration_LCCN2003665157.jpg",
-     "license": "Public domain; PD-1923",
-     "basis": "维基共享资源标为「Public domain; PD-1923」；作者：不详；日期：不详",
+     "source": "https://commons.wikimedia.org/wiki/File%3ACrystal_Palace_from_the_northeast_from_Dickinson%27s_Comprehensive_Pictures_of_the_Great_Exhibition_of_1851._1854.jpg",
+     "file": "Crystal_Palace_from_the_northeast_from_Dickinson's_Comprehensive_Pictures_of_the_Great_Exhibition_of_1851._1854.jpg",
+     "license": "Public domain",
+     "basis": "维基共享资源标为「Public domain」",
      "author": "",
      "date": "",
      "focus": [
-      0.26,
-      0.255,
-      0.74,
-      0.695
-     ]
+      0.2,
+      0.3,
+      0.85,
+      0.7
+     ],
+     "desc": "海德公园草地上的水晶宫全景",
+     "depicts": 1851,
+     "made": "1854"
     },
     {
      "title": "多雷《伦敦朝圣》里的贫民窟（1872）",
@@ -492,7 +508,10 @@
       0.22,
       0.74,
       0.78
-     ]
+     ],
+     "desc": "铁路桥下挤在一起的贫民窟房子",
+     "depicts": 1872,
+     "made": "1872"
     }
    ],
    "sources": [],
@@ -507,24 +526,8 @@
    "image": 0,
    "candidates": [
     {
-     "title": "罢工（赫科默，1891）",
-     "src": "base/s_uk_4_a.webp",
-     "source": "https://commons.wikimedia.org/wiki/File%3AHubert_von_Herkomer_%281849-1914%29_-_On_Strike_-_03-1294_-_Royal_Academy_of_Arts.jpg",
-     "file": "Hubert_von_Herkomer_(1849-1914)_-_On_Strike_-_03-1294_-_Royal_Academy_of_Arts.jpg",
-     "license": "Public domain; PDM",
-     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
-     "author": "",
-     "date": "",
-     "focus": [
-      0.18,
-      0.105,
-      0.82,
-      0.545
-     ]
-    },
-    {
      "title": "潘克赫斯特在白金汉宫前被捕（1914）",
-     "src": "base/s_uk_4_b.webp",
+     "src": "base/s_uk_4_a.webp",
      "source": "https://commons.wikimedia.org/wiki/File%3AMrs_Emmeline_Pankhurst%2C_Leader_of_the_Women%27s_Suffragette_movement%2C_is_arrested_outside_Buckingham_Palace_while_trying_to_present_a_petition_to_King_George_V_in_May_1914._Q81486.jpg",
      "file": "Mrs_Emmeline_Pankhurst,_Leader_of_the_Women's_Suffragette_movement,_is_arrested_outside_Buckingham_Palace_while_trying_to_present_a_petition_to_King_George_V_in_May_1914._Q81486.jpg",
      "license": "Public domain",
@@ -536,11 +539,34 @@
       0.255,
       0.75,
       0.695
-     ]
+     ],
+     "desc": "白金汉宫前，一个警察把潘克赫斯特抱起来带走",
+     "depicts": 1914,
+     "made": "1914"
+    },
+    {
+     "title": "戴维森冲进德比赛马场被马撞倒（1913 年照片）",
+     "src": "base/s_uk_4_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AEmdavisonderby.jpg",
+     "file": "Emdavisonderby.jpg",
+     "license": "Public domain",
+     "basis": "维基共享资源标为「Public domain」",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.25,
+      0.2,
+      0.75,
+      0.85
+     ],
+     "desc": "德比赛马场上，戴维森被国王的马撞倒在跑道上",
+     "depicts": 1913,
+     "made": "1913"
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "note": "原来的赫科默《罢工》（托腮的人）认不出是什么事，删了。"
   },
   {
    "id": "s_fr_1",
@@ -564,7 +590,10 @@
       0.17,
       0.685,
       0.73
-     ]
+     ],
+     "desc": "巴士底狱冒着烟，人群围攻",
+     "depicts": 1789,
+     "made": "1789"
     },
     {
      "title": "处决路易十六（1793）",
@@ -580,11 +609,15 @@
       0.105,
       0.655,
       0.545
-     ]
+     ],
+     "desc": "断头台上处决路易十六",
+     "depicts": 1793,
+     "made": "1793"
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "note": "这一格太窄，盘上不铺图，画成区域色＋这一段最多的那类事的图标；图留着备用。"
   },
   {
    "id": "s_fr_2",
@@ -608,7 +641,10 @@
       0.35,
       0.795,
       0.75
-     ]
+     ],
+     "desc": "圣母院里拿破仑给约瑟芬戴后冠",
+     "depicts": 1804,
+     "made": "1807"
     },
     {
      "title": "拿破仑越过阿尔卑斯山（大卫）",
@@ -624,11 +660,15 @@
       0.12,
       0.74,
       0.68
-     ]
+     ],
+     "desc": "拿破仑骑着扬蹄的白马指向山顶",
+     "depicts": 1800,
+     "made": "1801"
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "note": "这一格太窄，盘上不铺图，画成区域色＋这一段最多的那类事的图标；图留着备用。"
   },
   {
    "id": "s_fr_3",
@@ -652,7 +692,10 @@
       0.12,
       0.705,
       0.68
-     ]
+     ],
+     "desc": "举三色旗的自由女神带着人们跨过街垒",
+     "depicts": 1830,
+     "made": "1830"
     },
     {
      "title": "特朗斯诺南街（杜米埃）",
@@ -668,7 +711,10 @@
       0.305,
       0.785,
       0.745
-     ]
+     ],
+     "desc": "夜里被军队杀死的一家人倒在床边",
+     "depicts": 1834,
+     "made": "1834"
     }
    ],
    "sources": [],
@@ -692,11 +738,14 @@
      "author": "",
      "date": "",
      "focus": [
-      0.165,
-      0.215,
-      0.685,
-      0.735
-     ]
+      0.3,
+      0.3,
+      0.7,
+      0.72
+     ],
+     "desc": "六月起义：街垒上的起义者",
+     "depicts": 1848,
+     "made": "1848"
     },
     {
      "title": "拉马丁在市政厅前拒绝红旗（菲利波托）",
@@ -712,7 +761,10 @@
       0.26,
       0.695,
       0.74
-     ]
+     ],
+     "desc": "拉马丁在市政厅前对人群讲话，拒绝红旗",
+     "depicts": 1848,
+     "made": "约 1848"
     }
    ],
    "sources": [],
@@ -740,7 +792,10 @@
       0.36,
       0.785,
       0.84
-     ]
+     ],
+     "desc": "巴黎公社：街口用铺路石垒起的街垒（照片）",
+     "depicts": 1871,
+     "made": "1871"
     },
     {
      "title": "德雷福斯被革除军籍（1895）",
@@ -756,7 +811,10 @@
       0.365,
       0.845,
       0.885
-     ]
+     ],
+     "desc": "德雷福斯在军校操场上被撕掉肩章",
+     "depicts": 1895,
+     "made": "1895"
     }
    ],
    "sources": [],
@@ -784,7 +842,10 @@
       0.405,
       0.74,
       0.845
-     ]
+     ],
+     "desc": "拿破仑骑马穿过勃兰登堡门进入柏林",
+     "depicts": 1806,
+     "made": "1810"
     },
     {
      "title": "莱比锡会战（莫什科夫）",
@@ -800,7 +861,10 @@
       0.345,
       0.785,
       0.705
-     ]
+     ],
+     "desc": "莱比锡会战的战场",
+     "depicts": 1813,
+     "made": "1815"
     }
    ],
    "sources": [],
@@ -824,11 +888,14 @@
      "author": "",
      "date": "",
      "focus": [
-      0.22,
-      0.12,
-      0.78,
-      0.68
-     ]
+      0.32,
+      0.03,
+      0.68,
+      0.5
+     ],
+     "desc": "汉巴赫节：举旗的人群列队走向山上的城堡",
+     "depicts": 1832,
+     "made": "1832"
     },
     {
      "title": "汉巴赫节（《凉亭》1898）",
@@ -840,15 +907,19 @@
      "author": "",
      "date": "",
      "focus": [
-      0.22,
-      0.12,
-      0.78,
-      0.68
-     ]
+      0.32,
+      0.03,
+      0.68,
+      0.5
+     ],
+     "desc": "同一场汉巴赫节（1898 年杂志重刊的版画）",
+     "depicts": 1832,
+     "made": "1898"
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "note": "A、B 是同一幅汉巴赫节版画的两个版本；原想用许布纳的《西里西亚织工》，没找到公共领域的文件。"
   },
   {
    "id": "s_de_3",
@@ -872,7 +943,10 @@
       0.35,
       0.66,
       0.75
-     ]
+     ],
+     "desc": "圣保罗教堂里坐满代表的国民议会",
+     "depicts": 1848,
+     "made": "1848"
     },
     {
      "title": "攻打亚历山大广场的街垒（1848）",
@@ -888,7 +962,10 @@
       0.3,
       0.835,
       0.7
-     ]
+     ],
+     "desc": "柏林亚历山大广场的街垒，军队开枪",
+     "depicts": 1848,
+     "made": "1848"
     }
    ],
    "sources": [],
@@ -916,7 +993,10 @@
       0.36,
       0.545,
       0.84
-     ]
+     ],
+     "desc": "凡尔赛宫镜厅，军官们举刀向新皇帝欢呼",
+     "depicts": 1871,
+     "made": "1885"
     },
     {
      "title": "轧铁厂（门采尔）",
@@ -932,7 +1012,10 @@
       0.305,
       0.74,
       0.745
-     ]
+     ],
+     "desc": "轧铁厂里光着膀子的工人夹着烧红的铁坯",
+     "depicts": 1875,
+     "made": "1875"
     }
    ],
    "sources": [],
@@ -960,7 +1043,10 @@
       0.105,
       0.785,
       0.545
-     ]
+     ],
+     "desc": "年轻的波拿巴举着旗冲上阿尔科莱桥",
+     "depicts": 1796,
+     "made": "1796"
     },
     {
      "title": "马伦哥会战（勒热纳）",
@@ -976,7 +1062,10 @@
       0.445,
       0.825,
       0.805
-     ]
+     ],
+     "desc": "马伦哥会战的战场",
+     "depicts": 1800,
+     "made": "1801"
     }
    ],
    "sources": [],
@@ -1004,7 +1093,10 @@
       0.16,
       0.78,
       0.64
-     ]
+     ],
+     "desc": "米兰五日起义：街垒上的市民举着三色旗",
+     "depicts": 1848,
+     "made": "约 1886"
     },
     {
      "title": "千人远征从夸尔托出发",
@@ -1020,7 +1112,10 @@
       0.305,
       0.695,
       0.745
-     ]
+     ],
+     "desc": "加里波第的千人团在夸尔托上船",
+     "depicts": 1860,
+     "made": "19 世纪后半"
     }
    ],
    "sources": [],
@@ -1048,7 +1143,10 @@
       0.45,
       0.82,
       0.85
-     ]
+     ],
+     "desc": "意军从庇亚门的缺口冲进罗马",
+     "depicts": 1870,
+     "made": "1880"
     },
     {
      "title": "移民（托马西，1896；阿利纳里兄弟翻拍）",
@@ -1064,7 +1162,10 @@
       0.405,
       0.82,
       0.845
-     ]
+     ],
+     "desc": "码头上拖家带口等船的移民",
+     "depicts": 1896,
+     "made": "1896"
     }
    ],
    "sources": [],
@@ -1092,7 +1193,10 @@
       0.355,
       0.825,
       0.795
-     ]
+     ],
+     "desc": "维也纳会议：各国代表围着桌子",
+     "depicts": 1815,
+     "made": "1815"
     },
     {
      "title": "梅特涅像",
@@ -1108,7 +1212,10 @@
       0.105,
       0.74,
       0.545
-     ]
+     ],
+     "desc": "梅特涅的肖像",
+     "depicts": 1815,
+     "made": "约 1815"
     }
    ],
    "sources": [],
@@ -1136,7 +1243,10 @@
       0.255,
       0.695,
       0.695
-     ]
+     ],
+     "desc": "布达的教堂里，弗朗茨·约瑟夫和伊丽莎白加冕",
+     "depicts": 1867,
+     "made": "1867"
     },
     {
      "title": "弗朗茨·约瑟夫在加冕山上挥剑（1867）",
@@ -1152,7 +1262,10 @@
       0.215,
       0.745,
       0.735
-     ]
+     ],
+     "desc": "弗朗茨·约瑟夫在加冕山上向四方挥剑",
+     "depicts": 1867,
+     "made": "1867"
     }
    ],
    "sources": [],
@@ -1180,7 +1293,10 @@
       0.205,
       0.745,
       0.645
-     ]
+     ],
+     "desc": "雪地里拿破仑骑马带着溃军撤退",
+     "depicts": 1812,
+     "made": "1851"
     },
     {
      "title": "攻占华沙兵工厂（扎莱斯基，1830）",
@@ -1196,7 +1312,10 @@
       0.355,
       0.78,
       0.795
-     ]
+     ],
+     "desc": "华沙起义者夜里攻打兵工厂",
+     "depicts": 1830,
+     "made": "约 1831"
     }
    ],
    "sources": [],
@@ -1224,7 +1343,10 @@
       0.245,
       0.73,
       0.605
-     ]
+     ],
+     "desc": "伏尔加河边一队纤夫拉着船",
+     "depicts": 1870,
+     "made": "1873"
     },
     {
      "title": "起义之后：去教堂的路上（格罗特格尔，1864）",
@@ -1240,7 +1362,10 @@
       0.13,
       0.82,
       0.77
-     ]
+     ],
+     "desc": "起义失败后，拄拐的孩子和穿丧服的母亲去教堂",
+     "depicts": 1864,
+     "made": "1864"
     }
    ],
    "sources": [],
@@ -1268,7 +1393,10 @@
       0.315,
       0.82,
       0.835
-     ]
+     ],
+     "desc": "希俄斯岛屠杀后坐在地上的希腊难民",
+     "depicts": 1822,
+     "made": "1824"
     },
     {
      "title": "迈索隆吉翁突围（弗里扎基斯）",
@@ -1284,11 +1412,15 @@
       0.31,
       0.74,
       0.79
-     ]
+     ],
+     "desc": "迈索隆吉翁的守军突围",
+     "depicts": 1826,
+     "made": "1853"
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "note": "这一格太窄，盘上不铺图，画成区域色＋这一段最多的那类事的图标；图留着备用。"
   },
   {
    "id": "s_bk_2",
@@ -1312,7 +1444,10 @@
       0.395,
       0.73,
       0.755
-     ]
+     ],
+     "desc": "普列文之围的战场全景",
+     "depicts": 1877,
+     "made": "1889"
     },
     {
      "title": "格里维察棱堡（1877）",
@@ -1328,11 +1463,15 @@
       0.215,
       0.78,
       0.735
-     ]
+     ],
+     "desc": "罗马尼亚军队攻打格里维察棱堡",
+     "depicts": 1877,
+     "made": "约 1877"
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "note": "两张都是满画面的战场，主体不够单一；没找到更好的公共领域图（想过马科夫斯基《保加利亚的殉难者》，维基共享资源上没找到文件）。"
   },
   {
    "id": "s_ib_1",
@@ -1356,7 +1495,10 @@
       0.35,
       0.64,
       0.75
-     ]
+     ],
+     "desc": "法军士兵排成一列枪决举着双臂的马德里人",
+     "depicts": 1808,
+     "made": "1814"
     },
     {
      "title": "1808 年 5 月 2 日（戈雅）",
@@ -1372,11 +1514,15 @@
       0.265,
       0.785,
       0.785
-     ]
+     ],
+     "desc": "马德里市民和马穆鲁克骑兵巷战",
+     "depicts": 1808,
+     "made": "1814"
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "note": "这一格太窄，盘上不铺图，画成区域色＋这一段最多的那类事的图标；图留着备用。"
   },
   {
    "id": "s_ib_2",
@@ -1386,22 +1532,6 @@
    "name": "卡洛斯战争与动荡",
    "image": 0,
    "candidates": [
-    {
-     "title": "处决托里霍斯和他的同伴（希斯伯特，1888）",
-     "src": "base/s_ib_2_a.webp",
-     "source": "https://commons.wikimedia.org/wiki/File%3AFusilamiento_de_Torrijos_%28Gisbert%29.jpg",
-     "file": "Fusilamiento_de_Torrijos_(Gisbert).jpg",
-     "license": "Public domain; PDM",
-     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
-     "author": "",
-     "date": "",
-     "focus": [
-      0.17,
-      0.305,
-      0.73,
-      0.745
-     ]
-    },
     {
      "title": "阿尔拉万之战（卡洛斯战争）",
      "src": "base/s_ib_2_b.webp",
@@ -1416,11 +1546,15 @@
       0.4,
       0.82,
       0.8
-     ]
+     ],
+     "desc": "卡洛斯战争：阿尔拉万之战",
+     "depicts": 1836,
+     "made": "19 世纪"
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "note": "原来的 A（处决托里霍斯）画的是 1831 年的事，不在本阶段，删了；现在只剩一张候选。 这一格太窄，盘上不铺图，画成区域色＋这一段最多的那类事的图标；图留着备用。"
   },
   {
    "id": "s_low_1",
@@ -1444,7 +1578,10 @@
       0.4,
       0.82,
       0.8
-     ]
+     ],
+     "desc": "滑铁卢战役的战场全景",
+     "depicts": 1815,
+     "made": "约 1815"
     },
     {
      "title": "苏格兰永远！（巴特勒）",
@@ -1460,11 +1597,15 @@
       0.35,
       0.78,
       0.75
-     ]
+     ],
+     "desc": "苏格兰灰骑兵冲锋",
+     "depicts": 1815,
+     "made": "1881"
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "note": "这一格太窄，盘上不铺图，画成区域色＋这一段最多的那类事的图标；图留着备用。"
   },
   {
    "id": "s_low_2",
@@ -1488,7 +1629,10 @@
       0.54,
       0.885,
       0.86
-     ]
+     ],
+     "desc": "1830 年荷兰骑兵从布鲁塞尔街上撤出",
+     "depicts": 1830,
+     "made": "1830"
     },
     {
      "title": "1830 年革命一幕（金特）",
@@ -1504,11 +1648,15 @@
       0.135,
       0.775,
       0.815
-     ]
+     ],
+     "desc": "比利时革命：人们护着孩子躲避",
+     "depicts": 1830,
+     "made": "1835"
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "note": "这一格太窄，盘上不铺图，画成区域色＋这一段最多的那类事的图标；图留着备用。"
   },
   {
    "id": "s_ch_1",
@@ -1532,7 +1680,10 @@
       0.345,
       0.78,
       0.705
-     ]
+     ],
+     "desc": "分离主义联盟战争：吕讷恩之战",
+     "depicts": 1847,
+     "made": "1847"
     },
     {
      "title": "布伦纳营（1847）",
@@ -1548,11 +1699,15 @@
       0.35,
       0.82,
       0.75
-     ]
+     ],
+     "desc": "分离主义联盟战争中的布伦纳营",
+     "depicts": 1847,
+     "made": "1847"
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "note": "这一格太窄，盘上不铺图，画成区域色＋这一段最多的那类事的图标；图留着备用。"
   }
  ]
 }
