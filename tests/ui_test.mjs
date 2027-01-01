@@ -61,12 +61,22 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   ok(!overlap, '桌面：有两个标签叠在一起');
   // 区域名
   // 区域名：有底图时，格子注脚里已经写了国家简称，区域名就不再写；两者之一写出来就算
-  const shown = await page.evaluate(() => { const ft = [...document.querySelectorAll('.lab.ft')].filter(e => e.style.display !== 'none').map(e => e.textContent.split(' ')[0]); return __app.layout.clusters.filter((k, i) => { const r = __app.pack.regions.find(x => x.id === k.region); return ft.includes(r.short) || [...document.querySelectorAll('.lab.rg')].some(e => e.style.display !== 'none' && (e.textContent === r.short || e.textContent === r.name)); }).length; });
+  const shown = await page.evaluate(() => { const ft = [...document.querySelectorAll('.lab.ft')].filter(e => e.style.display !== 'none').map(e => e.textContent.split(' ')[0]); return __app.layout.clusters.filter((k, i) => { const r = __app.pack.regions.find(x => x.id === k.region); return ft.includes(r.short) || [...document.querySelectorAll('.lab.sg')].some(e => e.style.display !== 'none' && e.querySelector('b').textContent === r.name) || [...document.querySelectorAll('.lab.rg')].some(e => e.style.display !== 'none' && (e.textContent === r.short || e.textContent === r.name)); }).length; });
   const total = await page.evaluate(() => __app.layout.clusters.length);
   ok(shown >= total * 0.6, `桌面：区域名只显示了 ${shown}/${total} 个`);
   // 底图：每个有阶段的国家都铺了图；全景时没有文字压在图像主体上；全景是圆点，放大后才是模型
-  const base = await page.evaluate(() => ({ cells: (__board.layout.stageCells || []).length, subjects: __board.subjects.length, models: __board.modelsOn() }));
-  ok(base.cells > 0 && base.subjects === base.cells, `桌面：底图格子 ${base.cells} 个，铺上图的 ${base.subjects} 个`);
+  const base = await page.evaluate(() => ({ cells: (__board.layout.stageCells || []).length, big: (__board.layout.stageCells || []).filter(c => !c.small).length, subjects: __board.subjects.length, models: __board.modelsOn() }));
+  ok(base.cells > 0 && base.subjects === base.big, `桌面：够大的底图格子 ${base.big} 个，铺上图的 ${base.subjects} 个`);
+  // 圆点不压图像主体（主体框里一个圆点都没有）
+  const dotOnSub = await page.evaluate(() => { const S = __board.subjects; return __board.dotPositions().filter(d => S.some(s => d.x >= s.rect[0] && d.x <= s.rect[2] && d.y >= s.rect[1] && d.y <= s.rect[3] && __board.stageAt(...__board.project([d.x, d.y, 0])) === s.cell)).map(d => d.id); });
+  ok(dotOnSub.length === 0, `桌面：有圆点压在图像主体上：${dotOnSub.join('、')}`);
+  // 圆点按问题着色：属于问题的是问题色，不属于的是灰色
+  const colorOk = await page.evaluate(() => { const D = __board.dotPositions(), gray = D.filter(d => d.color.join() === '150,154,160').length, cols = new Set(D.map(d => d.color.join())); return { gray, cols: cols.size, probs: __app.events ? 0 : 0 }; });
+  ok(colorOk.gray > 0 && colorOk.cols >= 6, `桌面：圆点颜色不对（灰 ${colorOk.gray} 颗，${colorOk.cols} 种颜色）`);
+  // 阶段名不用按住就看得到：一国一块，写在扇区外沿
+  const sgShown = await page.$$eval('.lab.sg', els => els.filter(e => e.style.display !== 'none').length);
+  ok(sgShown >= base.cells / 4, `桌面：阶段名只写出了 ${sgShown} 国`);
+  console.log(`桌面首屏：阶段名 ${sgShown} 国`);
   ok(!base.models, '桌面：全景时棋子应该是小圆点，不是模型');
   const onSub = await page.evaluate(() => [...document.querySelectorAll('.lab')].filter(e => e.style.display !== 'none').filter(e => { const r = e.getBoundingClientRect(); return __board.onSubject([r.left, r.top, r.right, r.bottom]); }).map(e => e.textContent));
   ok(onSub.length === 0, `桌面：全景有文字压在图像主体上：${onSub.join('、')}`);
@@ -78,7 +88,8 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   ok(hsHidden.length === 0, `桌面：合流 / 分裂的说明没写出来：${hsHidden.join('、')}`);
   // 棋子在屏幕上不相叠（密的地方缩小）
   const pieceHit = await page.evaluate(() => { const B = __board.pieceBoxes(); let n = 0; for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const a = B[i], b = B[j]; if (a[0] + 0.5 < b[2] && a[2] - 0.5 > b[0] && a[1] + 0.5 < b[3] && a[3] - 0.5 > b[1]) n++; } return n; });
-  ok(pieceHit === 0, `桌面：全景有 ${pieceHit} 对棋子相叠`);
+  const pairs = pieceHit ? await page.evaluate(() => { const D = __board.dotPositions(), B = __board.pieceBoxes(), o = []; for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const a = B[i], b = B[j]; if (a[0] + 0.5 < b[2] && a[2] - 0.5 > b[0] && a[1] + 0.5 < b[3] && a[3] - 0.5 > b[1]) o.push((D[i] || {}).id + "/" + (D[j] || {}).id + " r" + D[i].r.toFixed(1) + "," + D[j].r.toFixed(1) + " d" + Math.hypot(D[i].x - D[j].x, D[i].y - D[j].y).toFixed(2) + " " + JSON.stringify(a.map(Math.round)) + JSON.stringify(b.map(Math.round))); } return o.join(" "); }) : "";
+  ok(pieceHit === 0, `桌面：全景有 ${pieceHit} 对棋子相叠 ${pairs}`);
   const pdShown = await page.$$eval('.lab.pd', els => els.filter(e => e.style.display !== 'none').length);
   const pdTotal = await page.evaluate(() => __app.layout.periods.length);
   // 地图上的时期名只贴着条子写、不压棋子，写不下就不写；图例里必须列全
@@ -242,7 +253,7 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   const { page, ctx, logs } = await open('mobile', { ...devices['iPhone 13'], viewport: { width: 390, height: 844 } });
   ok(await page.locator('#msg').isHidden(), '手机：页面显示了载入失败');
   await page.screenshot({ path: shots + 'mobile.png' });
-  const t = await page.evaluate(() => { const L = __app.layout, e = __app.events.find(x => x.year === 1848 && x.group), c = L.byEvent.get(e.id); return __board.project([c.x, c.y, __board.heightOf(c)]); });
+  const t = await page.evaluate(() => { const D = __board.dotPositions(), d = D.find(p => { const e = __app.events.find(x => x.id === p.id); return e && e.year === 1848 && e.group; }); return __board.project([d.x, d.y, 0]); });   // 点屏幕上看得见的那颗圆点（可能为了避开图像主体挪过）
   await page.touchscreen.tap(t[0], t[1]);
   await page.waitForTimeout(600);
   ok(await page.locator('#side').isVisible(), '手机：点选后底部抽屉没出现');
