@@ -1,0 +1,20 @@
+{
+  "note": "事件插画（等距微缩场景）的提示词。模板固定，只换 scene；ref 是参考用的公共领域图（第 3 张候选用它图生图）。插画是示意图，不是史料。",
+  "model": "black-forest-labs/flux-dev-lora",
+  "lora": "huggingface.co/strangerzonehf/Flux-Isometric-3D-LoRA",
+  "lora_scale": 1.0,
+  "price_usd": 0.032,
+  "template": "Isometric 3D miniature diorama on a square cutaway block, 30 degree isometric view, showing {scene}. The block's side faces show a cross-section of soil and cobblestones. Clean ink outlines, flat soft pastel colours, ligne-claire comic style, bright airy light, lots of empty space around, plain pure white background, no text, no letters, no border.",
+  "events": [
+    {"event": "e059", "scene": "the storming of the Bastille, Paris, July 1789: a grey medieval fortress with round towers and a lowered drawbridge, grey smoke rising, a crowd of townspeople in tricorn hats and short jackets with muskets and pikes, a small cannon",
+     "ref": "web/packs/c19/base/s_fr_1_a.webp", "ref_title": "攻占巴士底狱（乌埃尔，1789，水彩）", "ref_source": "https://commons.wikimedia.org/wiki/File%3APrise_de_la_Bastille.jpg"},
+    {"event": "e009", "scene": "the Peterloo meeting at St Peter's Field, Manchester, August 1819: a large peaceful crowd of cotton workers, women in white dresses, plain banners on poles, a speakers' wooden cart used as hustings, mounted yeomanry cavalry with raised sabres riding into the crowd, brick cotton mills with chimneys behind",
+     "ref": "review/art/ref/e009.webp", "ref_title": "彼得卢屠杀（理查德·卡莱尔出版，1819，手工上色蚀刻）", "ref_source": "https://commons.wikimedia.org/wiki/File:Peterloo_Massacre.png"},
+    {"event": "e025", "scene": "the July Revolution in Paris, 1830: a barricade of paving stones, overturned carts and furniture across a narrow street, insurgents in workers' smocks and top hats with muskets, a blue-white-red tricolour flag on top, tall cream-coloured Parisian houses with shutters",
+     "ref": "web/packs/c19/base/s_fr_3_a.webp", "ref_title": "自由引导人民（德拉克洛瓦，1830，油画）", "ref_source": "https://commons.wikimedia.org/wiki/File:Eug%C3%A8ne_Delacroix_-_Le_28_Juillet._La_Libert%C3%A9_guidant_le_peuple.jpg"},
+    {"event": "e065", "scene": "Charles Darwin writing On the Origin of Species in his study at Down House, Kent, 1859: a balding middle-aged Victorian gentleman with grey side-whiskers and no beard, dark frock coat, at a wooden desk piled with manuscripts and specimen jars, a cabinet of beetles, pigeon cages, a garden with a small greenhouse outside the window",
+     "ref": "review/art/ref/e065.webp", "ref_title": "达尔文坐像（约 1854 年，照片，未核对）", "ref_source": "https://commons.wikimedia.org/wiki/File:Charles_Darwin_seated_crop.jpg"},
+    {"event": "e071", "scene": "the proclamation of the German Empire in the Hall of Mirrors at Versailles, January 1871: a long gilded hall with tall mirrors and crystal chandeliers, Prussian officers in dark blue uniforms and spiked helmets raising swords and cheering toward a small dais where the new emperor stands, regimental flags",
+     "ref": "web/packs/c19/base/s_de_4_a.webp", "ref_title": "宣布德意志帝国成立（维尔纳，1885 年版，油画）", "ref_source": "https://commons.wikimedia.org/wiki/File%3AA_v_Werner_-_Kaiserproklamation_am_18_Januar_1871_%283._Fassung_1885%29.jpg"}
+  ]
+}

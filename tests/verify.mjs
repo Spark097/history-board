@@ -125,12 +125,14 @@ for (const id of dirs) {
       else if (statSync(f).size > 80 * 1024) bad(id, `${w}：图片 ${c.src} 超过 80KB（${Math.round(statSync(f).size / 1024)}KB）`);
     }
   }
-  // 浮雕格子（试做）：只给 level 0 的事件；原图、深度图都在 relief/ 里
-  for (const r of pack.reliefs || []) {
-    const e = events.find(x => x.id === r.event);
-    if (!e) bad(id, `浮雕 ${r.event} 找不到这件事`); else if ((e.level ?? 1) !== 0) bad(id, `浮雕 ${r.event} 不是 level 0 的事件`);
-    for (const f of [`relief/${r.event}.webp`, `relief/${r.event}_d.png`, r.src]) if (!existsSync(new URL(`${id}/${f}`, root))) bad(id, `浮雕 ${r.event} 缺文件 ${f}（跑 pipeline/depth_relief.py）`);
-    if (!r.source || !r.medium) bad(id, `浮雕 ${r.event} 缺出处 source 或材质 medium`);
+  // 事件插画（等距微缩场景）：事件存在，透明底 webp 在，宽高写对，不超过 60KB；插画是示意图，verified 只有用户能改
+  for (const a of pack.eventArt || []) {
+    if (!events.find(x => x.id === a.event)) bad(id, `插画 ${a.event} 找不到这件事`);
+    const f = new URL(`${id}/${a.file}`, root);
+    if (!/^art\/events\/[^/]+\.webp$/.test(a.file || '')) bad(id, `插画 ${a.event}：文件要放在 art/events/ 下、是 webp`);
+    else if (!existsSync(f)) bad(id, `插画 ${a.event}：${a.file} 不存在（跑 pipeline/gen_event_art.py --pick）`);
+    else if (statSync(f).size > 60 * 1024) bad(id, `插画 ${a.event} 超过 60KB`);
+    if (!(a.w > 0 && a.h > 0)) bad(id, `插画 ${a.event} 缺宽高 w / h`);
   }
   // 主题：图例一屏放得下（≤ 6 项），问题的 theme 都要在 pack.themes 里
   const themeIds = new Set((pack.themes || []).map(t => t.id));

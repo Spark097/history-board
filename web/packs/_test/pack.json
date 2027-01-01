@@ -60,5 +60,6 @@
    "sources": [],
    "verified": false
   }
- ]
+ ],
+  "eventArt": [{ "event": "t1", "file": "art/events/t1.webp", "w": 301, "h": 285, "note": "测试用占位图（程序画的方块）", "verified": false }]
 }

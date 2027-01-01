@@ -1746,54 +1746,5 @@
    "short": "联邦"
   }
  ],
- "reliefs": [
-  {
-   "event": "e025",
-   "src": "base/s_fr_3_a.webp",
-   "medium": "油画",
-   "title": "自由引导人民（德拉克洛瓦，1830）",
-   "source": "https://commons.wikimedia.org/wiki/File:Eug%C3%A8ne_Delacroix_-_Le_28_Juillet._La_Libert%C3%A9_guidant_le_peuple.jpg",
-   "note": "与法国 1815 阶段底图同一张",
-   "license": "Public domain; PDM",
-   "verified": false
-  },
-  {
-   "event": "e071",
-   "src": "base/s_de_4_a.webp",
-   "medium": "油画",
-   "title": "宣布德意志帝国成立（维尔纳，1885 年版）",
-   "note": "与德意志 1871 阶段底图同一张",
-   "source": "https://commons.wikimedia.org/wiki/File%3AA_v_Werner_-_Kaiserproklamation_am_18_Januar_1871_%283._Fassung_1885%29.jpg",
-   "license": "Public domain; PDM",
-   "verified": false
-  },
-  {
-   "event": "e059",
-   "src": "base/s_fr_1_a.webp",
-   "medium": "水彩",
-   "title": "攻占巴士底狱（乌埃尔，1789）",
-   "note": "与法国 1789 阶段底图同一张",
-   "source": "https://commons.wikimedia.org/wiki/File%3APrise_de_la_Bastille.jpg",
-   "license": "Public domain; PDM",
-   "verified": false
-  },
-  {
-   "event": "e009",
-   "src": "relief/src/e009.webp",
-   "medium": "版画（手工上色蚀刻）",
-   "title": "彼得卢屠杀（理查德·卡莱尔出版，1819）",
-   "source": "https://commons.wikimedia.org/wiki/File:Peterloo_Massacre.png",
-   "license": "Public domain",
-   "verified": false
-  },
-  {
-   "event": "e065",
-   "src": "relief/src/e065.webp",
-   "medium": "照片",
-   "title": "达尔文坐像（约 1854 年，未核对）",
-   "source": "https://commons.wikimedia.org/wiki/File:Charles_Darwin_seated_crop.jpg",
-   "license": "Public domain",
-   "verified": false
-  }
- ]
+  "eventArt": []
 }

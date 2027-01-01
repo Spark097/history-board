@@ -497,33 +497,62 @@ GOALS 说全景只突出关键事件（level 0）。我先按一条规则挑：*
 - [x] 1871　英　工会法
 - [x] 1884　英　第三次议会改革法
 
-## 三、事件浮雕格子（试做 5 块）
+## 三、事件插画（等距微缩场景，试做 5 件）
 
-做法：Depth Anything V2 small 离线估深度图（`pipeline/depth_relief.py`），网页按深度把图顶成浮雕、四边垂成一块砖，明暗按深度算的法线和斜光烘进贴图。只给 level 0 事件用，其余仍是圆点。
-上排是正俯视（盘面的实际视角），下排是斜看（看得出挤出的高度）：
+插画是**示意图，不是史料**：服装、旗帜、建筑可能画错，卡片里的文字仍以史料为准。
+生成：Replicate 上的 `black-forest-labs/flux-dev-lora`，加 LoRA `huggingface.co/strangerzonehf/Flux-Isometric-3D-LoRA`（触发词 "Isometric 3D"）；每件 3 张候选，第 1、2 张只用提示词，第 3 张拿参考图图生图。预计每张 0.032 美元。
+选定：`python3 -I pipeline/gen_event_art.py web/packs/c19 --pick e009=2`。你在 ChatGPT 里自己生成的图：`--cutout 图.png e009` 去白底后当候选 1。
 
-<img src="review/relief/sheet.png" width="100%">
+许可摘要（未必还成立，公开前再看一遍原文）：
+- 基础模型 FLUX.1 [dev]：本身是非商用许可；通过 Replicate 调用时，该页面标明可商用（Replicate 与 BFL 有授权）。
+- LoRA strangerzonehf/Flux-Isometric-3D-LoRA：CreativeML OpenRAIL-M，允许使用和分发生成图，但不得用于许可里列出的有害用途。
+- 参考图都是维基共享资源上的公有领域图。
 
-盘上的样子（聚焦法国，放大到模型那一级；左边两块是七月革命和攻占巴士底狱）：
+提示词模板（只换 `{scene}`）：
 
-<img src="review/relief/board-fr.png" width="100%">
+```
+Isometric 3D miniature diorama on a square cutaway block, 30 degree isometric view, showing {scene}. The block's side faces show a cross-section of soil and cobblestones. Clean ink outlines, flat soft pastel colours, ligne-claire comic style, bright airy light, lots of empty space around, plain pure white background, no text, no letters, no border.
+```
 
-- [ ] 1830　法国七月革命　←　自由引导人民（德拉克洛瓦，1830）（油画）
-  <br>来源：https://commons.wikimedia.org/wiki/File:Eug%C3%A8ne_Delacroix_-_Le_28_Juillet._La_Libert%C3%A9_guidant_le_peuple.jpg；与法国 1815 阶段底图同一张
+### ☐ 1789　法国大革命
 
-- [ ] 1871　德意志帝国成立　←　宣布德意志帝国成立（维尔纳，1885 年版）（油画）
-  <br>来源：https://commons.wikimedia.org/wiki/File%3AA_v_Werner_-_Kaiserproklamation_am_18_Januar_1871_%283._Fassung_1885%29.jpg；与德意志 1871 阶段底图同一张
+scene：the storming of the Bastille, Paris, July 1789: a grey medieval fortress with round towers and a lowered drawbridge, grey smoke rising, a crowd of townspeople in tricorn hats and short jackets with muskets and pikes, a small cannon
 
-- [ ] 1789　法国大革命　←　攻占巴士底狱（乌埃尔，1789）（水彩）
-  <br>来源：https://commons.wikimedia.org/wiki/File%3APrise_de_la_Bastille.jpg；与法国 1789 阶段底图同一张
+参考图：攻占巴士底狱（乌埃尔，1789，水彩）　https://commons.wikimedia.org/wiki/File%3APrise_de_la_Bastille.jpg
 
-- [ ] 1819　彼得卢屠杀　←　彼得卢屠杀（理查德·卡莱尔出版，1819）（版画（手工上色蚀刻））
-  <br>来源：https://commons.wikimedia.org/wiki/File:Peterloo_Massacre.png
+（还没生成候选图）
 
-- [ ] 1859　达尔文《物种起源》　←　达尔文坐像（约 1854 年，未核对）（照片）
-  <br>来源：https://commons.wikimedia.org/wiki/File:Charles_Darwin_seated_crop.jpg
+### ☐ 1819　彼得卢屠杀
 
-要你判断：正俯视时立体感够不够（凸起靠明暗表现，高低本身看不出）；油画、版画的深度估得对不对；要不要推广到全部 level 0 事件。
+scene：the Peterloo meeting at St Peter's Field, Manchester, August 1819: a large peaceful crowd of cotton workers, women in white dresses, plain banners on poles, a speakers' wooden cart used as hustings, mounted yeomanry cavalry with raised sabres riding into the crowd, brick cotton mills with chimneys behind
+
+参考图：彼得卢屠杀（理查德·卡莱尔出版，1819，手工上色蚀刻）　https://commons.wikimedia.org/wiki/File:Peterloo_Massacre.png
+
+（还没生成候选图）
+
+### ☐ 1830　法国七月革命
+
+scene：the July Revolution in Paris, 1830: a barricade of paving stones, overturned carts and furniture across a narrow street, insurgents in workers' smocks and top hats with muskets, a blue-white-red tricolour flag on top, tall cream-coloured Parisian houses with shutters
+
+参考图：自由引导人民（德拉克洛瓦，1830，油画）　https://commons.wikimedia.org/wiki/File:Eug%C3%A8ne_Delacroix_-_Le_28_Juillet._La_Libert%C3%A9_guidant_le_peuple.jpg
+
+（还没生成候选图）
+
+### ☐ 1859　达尔文《物种起源》
+
+scene：Charles Darwin writing On the Origin of Species in his study at Down House, Kent, 1859: a balding middle-aged Victorian gentleman with grey side-whiskers and no beard, dark frock coat, at a wooden desk piled with manuscripts and specimen jars, a cabinet of beetles, pigeon cages, a garden with a small greenhouse outside the window
+
+参考图：达尔文坐像（约 1854 年，照片，未核对）　https://commons.wikimedia.org/wiki/File:Charles_Darwin_seated_crop.jpg
+
+（还没生成候选图）
+
+### ☐ 1871　德意志帝国成立
+
+scene：the proclamation of the German Empire in the Hall of Mirrors at Versailles, January 1871: a long gilded hall with tall mirrors and crystal chandeliers, Prussian officers in dark blue uniforms and spiked helmets raising swords and cheering toward a small dais where the new emperor stands, regimental flags
+
+参考图：宣布德意志帝国成立（维尔纳，1885 年版，油画）　https://commons.wikimedia.org/wiki/File%3AA_v_Werner_-_Kaiserproklamation_am_18_Januar_1871_%283._Fassung_1885%29.jpg
+
+（还没生成候选图）
 
 ## 四、1885–1914 年的问题（草稿，请勾选）
 
