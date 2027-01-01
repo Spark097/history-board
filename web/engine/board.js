@@ -245,12 +245,17 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
   }
   // 事件 → 问题：问题自己、引出它的事（from）、出路里的事（paths.refs）、结局（outcomeRefs）、回应它的书（answers）。一件事属于几个问题时取第一个
   const probOf = new Map(), probColor = new Map();
+  const themeColor = new Map();
   function problemsOf(L) {
     probOf.clear(); probColor.clear();
     const evs = L.cells.filter(d => d.event).map(d => d.event), order = new Map(pack.regions.map((r, i) => [r.id, i]));
     const qs = evs.filter(e => e.paths).sort((a, b) => (order.get(a.region) - order.get(b.region)) || a.year - b.year);
-    qs.forEach((q, i) => {
-      probColor.set(q.id, PROBLEM_COLORS[i % PROBLEM_COLORS.length]);
+    // 颜色按主题给（同一主题的几个问题同色，图例一屏放得下）；没归主题的问题排在主题后面各占一色
+    const themes = (pack.themes || []).map(t => t.id), loose = qs.filter(q => !themes.includes(q.theme)).map(q => q.id);
+    const colorOf = q => PROBLEM_COLORS[(themes.includes(q.theme) ? themes.indexOf(q.theme) : themes.length + loose.indexOf(q.id)) % PROBLEM_COLORS.length];
+    themeColor.clear(); themes.forEach((t, i) => themeColor.set(t, PROBLEM_COLORS[i % PROBLEM_COLORS.length]));
+    qs.forEach(q => {
+      probColor.set(q.id, colorOf(q));
       for (const id of [q.id, ...(q.from || []), ...(q.outcomeRefs || []), ...(q.paths || []).flatMap(p => p.refs || [])]) if (!probOf.has(id)) probOf.set(id, q.id);
     });
     for (const e of evs) if (e.answers && !probOf.has(e.id)) { const q = e.answers.find(a => probColor.has(a)); if (q) probOf.set(e.id, q); }
@@ -536,7 +541,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     // 屏幕上的矩形整个落在哪一格里（注脚要写在自己格子里）
     inStage(a, c) { for (const [px, py] of [[a[0], a[1]], [a[2], a[1]], [a[0], a[3]], [a[2], a[3]]]) { const [x, y] = this.unproject([px, py]); if (!inPoly(x, y, c.polygon)) return false; } return true; },
     stageAt(px, py) { const [x, y] = this.unproject([px, py]); return stageAt(x, y); },
-    problemColor: id => probColor.get(id) || null, dotPositions: () => visibleDots().map(d => ({ id: d.cell.event.id, x: d.x, y: d.y, r: pieceR(d), key0: d.key0, color: eventColor(d.cell.event) })),
+    problemColor: id => probColor.get(id) || null, themeColor: id => themeColor.get(id) || null, dotPositions: () => visibleDots().map(d => ({ id: d.cell.event.id, x: d.x, y: d.y, r: pieceR(d), key0: d.key0, color: eventColor(d.cell.event) })),
     stageText, get subjects() { return base.subjects; }, get frames() { return base.frames; }, inCellOf: (id, p) => { const c = (state.L.stageCells || []).find(c => c.id === id); return !!c && inCell(c, p[0] * 0.999, p[1] * 0.999) || !!c && inCell(c, ...p); }, onSubjectAt: (x, y) => !!subjectAt(x, y), get baseReady() { return !hasBase() || (!!base.canvas && !base.busy); },
     modelsOn, heightOf, lit, zoomedIn, cellPx, get view() { return state.view; }, get layout() { return state.L; }, get selection() { return state.sel; },
   };

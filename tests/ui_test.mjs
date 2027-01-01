@@ -73,7 +73,7 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   ok(dotOnSub.length === 0, `桌面：有圆点压在图像主体上：${dotOnSub.join('、')}`);
   // 圆点按问题着色：属于问题的是问题色，不属于的是灰色
   const colorOk = await page.evaluate(() => { const D = __board.dotPositions(), gray = D.filter(d => d.color.join() === '150,154,160').length, cols = new Set(D.map(d => d.color.join())); return { gray, cols: cols.size, probs: __app.events ? 0 : 0 }; });
-  ok(colorOk.gray > 0 && colorOk.cols >= 6, `桌面：圆点颜色不对（灰 ${colorOk.gray} 颗，${colorOk.cols} 种颜色）`);
+  ok(colorOk.gray > 0 && colorOk.cols >= 4, `桌面：圆点颜色不对（灰 ${colorOk.gray} 颗，${colorOk.cols} 种颜色）`);
   // 阶段名不用按住就看得到：一国一块，写在扇区外沿
   const sgShown = await page.$$eval('.lab.sg', els => els.filter(e => e.style.display !== 'none').length);
   ok(sgShown >= base.cells / 4, `桌面：阶段名只写出了 ${sgShown} 国`);

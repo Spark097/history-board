@@ -102,6 +102,7 @@ for (const id of dirs) {
   // 国家 × 阶段底图：id 以 s_ 开头；同一国的阶段首尾相接、盖满本包年份；每张候选图都有来源、版权依据，文件是 webp 且 ≤ 80KB
   const stages = pack.stages || [];
   for (const st of stages) {
+    if (!st.short || [...st.short].length > 3) bad(id, `阶段 ${st.id} 缺简称 short（手机上用，最多 3 个字）`);
     const at = `阶段 ${st.id}`;
     if (!/^s_/.test(st.id || '')) bad(id, `${at}：id 要以 s_ 开头`);
     if (!R.has(st.region)) bad(id, `${at}：区域 ${st.region} 不存在`);
@@ -124,6 +125,10 @@ for (const id of dirs) {
       else if (statSync(f).size > 80 * 1024) bad(id, `${w}：图片 ${c.src} 超过 80KB（${Math.round(statSync(f).size / 1024)}KB）`);
     }
   }
+  // 主题：图例一屏放得下（≤ 6 项），问题的 theme 都要在 pack.themes 里
+  const themeIds = new Set((pack.themes || []).map(t => t.id));
+  if (themeIds.size > 6) bad(id, `主题 ${themeIds.size} 个，图例放不下（最多 6 个）`);
+  for (const q of data.problems || []) if (q.theme && !themeIds.has(q.theme)) bad(id, `问题 ${q.id} 的主题 ${q.theme} 不在 pack.themes 里`);
   const stReg = [...new Set(stages.map(s => s.region))];
   for (const r of stReg) {
     const list = stages.filter(s => s.region === r).sort((a, b) => a.from - b.from);
