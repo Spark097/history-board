@@ -42,6 +42,21 @@ def main(d):
     for e in sorted(key, key=lambda e: (e['region'], e['year'])):
         out.append(f"- [x] {e['year']}　{regions[e['region']]['short']}　{e['title']}")
     out.append('')
+    # 浮雕格子（试做）
+    rel = pack.get('reliefs', [])
+    if rel:
+        out += ['## 三、事件浮雕格子（试做 %d 块）' % len(rel), '',
+                '做法：Depth Anything V2 small 离线估深度图（`pipeline/depth_relief.py`），网页按深度把图顶成浮雕、四边垂成一块砖，'
+                '明暗按深度算的法线和斜光烘进贴图。只给 level 0 事件用，其余仍是圆点。',
+                '上排是正俯视（盘面的实际视角），下排是斜看（看得出挤出的高度）：',
+                '', '<img src="review/relief/sheet.png" width="100%">', '',
+                '盘上的样子（聚焦法国，放大到模型那一级；左边两块是七月革命和攻占巴士底狱）：',
+                '', '<img src="review/relief/board-fr.png" width="100%">', '']
+        for r in rel:
+            e = evs.get(r['event'], {})
+            out += [f"- [ ] {e.get('year', '')}　{e.get('title', r['event'])}　←　{r['title']}（{r['medium']}）",
+                    f"  <br>来源：{r.get('source', '')}" + (f"；{r['note']}" if r.get('note') else ''), '']
+        out += ['要你判断：正俯视时立体感够不够（凸起靠明暗表现，高低本身看不出）；油画、版画的深度估得对不对；要不要推广到全部 level 0 事件。', '']
     print('\n'.join(out))
 
 

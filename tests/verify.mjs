@@ -125,6 +125,13 @@ for (const id of dirs) {
       else if (statSync(f).size > 80 * 1024) bad(id, `${w}：图片 ${c.src} 超过 80KB（${Math.round(statSync(f).size / 1024)}KB）`);
     }
   }
+  // 浮雕格子（试做）：只给 level 0 的事件；原图、深度图都在 relief/ 里
+  for (const r of pack.reliefs || []) {
+    const e = events.find(x => x.id === r.event);
+    if (!e) bad(id, `浮雕 ${r.event} 找不到这件事`); else if ((e.level ?? 1) !== 0) bad(id, `浮雕 ${r.event} 不是 level 0 的事件`);
+    for (const f of [`relief/${r.event}.webp`, `relief/${r.event}_d.png`, r.src]) if (!existsSync(new URL(`${id}/${f}`, root))) bad(id, `浮雕 ${r.event} 缺文件 ${f}（跑 pipeline/depth_relief.py）`);
+    if (!r.source || !r.medium) bad(id, `浮雕 ${r.event} 缺出处 source 或材质 medium`);
+  }
   // 主题：图例一屏放得下（≤ 6 项），问题的 theme 都要在 pack.themes 里
   const themeIds = new Set((pack.themes || []).map(t => t.id));
   if (themeIds.size > 6) bad(id, `主题 ${themeIds.size} 个，图例放不下（最多 6 个）`);

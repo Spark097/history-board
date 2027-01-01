@@ -69,6 +69,9 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   const base = await page.evaluate(() => ({ cells: (__board.layout.stageCells || []).length, big: __board.frames.filter(f => f.shown).length, subjects: __board.subjects.length, models: __board.modelsOn() }));
   ok(base.cells > 0 && base.big >= 6 && base.subjects === base.big, `桌面：放得下图的格子 ${base.big} 个，算了主体的 ${base.subjects} 个`);
   // 圆点不压图像主体（主体框里一个圆点都没有）
+  // 浮雕格子都加载出来了（网格、贴图）
+  const rel = await page.evaluate(async () => { await __board.reliefReady; return { n: __board.reliefs.size, want: (__app.pack.reliefs || []).length }; });
+  ok(rel.n === rel.want, `桌面：浮雕格子只加载了 ${rel.n}/${rel.want} 块`);
   const dotOnSub = await page.evaluate(() => __board.dotPositions().filter(d => __board.onSubjectAt(d.x, d.y)).map(d => d.id));
   ok(dotOnSub.length === 0, `桌面：有圆点压在图像主体上：${dotOnSub.join('、')}`);
   // 圆点按问题着色：属于问题的是问题色，不属于的是灰色
@@ -148,8 +151,9 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
 
   // 点 1848 年 "巴黎二月革命"（c19 里的 e049）：先找到格子的屏幕位置
   const target = await page.evaluate(() => {
-    const L = __app.layout, e = __app.events.find(x => x.year === 1848 && x.group);
-    const cell = L.byEvent.get(e.id), [x, y] = __board.project([cell.x, cell.y, __board.heightOf(cell)]);
+    // 点的是圆点实际画的位置（压在图像主体上的圆点会沿年份圈挪开）
+    const L = __app.layout, dots = __board.dotPositions(), e = __app.events.find(x => x.year === 1848 && x.group && dots.some(d => d.id === x.id));
+    const d = dots.find(q => q.id === e.id), [x, y] = __board.project([d.x, d.y, 0.09]);
     return { id: e.id, group: e.group, x, y };
   });
   await page.mouse.click(target.x, target.y);
