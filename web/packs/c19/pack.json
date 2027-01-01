@@ -663,7 +663,8 @@
      ],
      "desc": "拿破仑骑着扬蹄的白马指向山顶",
      "depicts": 1800,
-     "made": "1801"
+     "made": "1801",
+     "portrait": true
     }
    ],
    "sources": [],
@@ -1027,7 +1028,7 @@
    "from": 1789,
    "to": 1815,
    "name": "拿破仑统治",
-   "image": 0,
+   "image": 1,
    "candidates": [
     {
      "title": "阿尔科莱桥上的波拿巴（格罗）",
@@ -1046,7 +1047,8 @@
      ],
      "desc": "年轻的波拿巴举着旗冲上阿尔科莱桥",
      "depicts": 1796,
-     "made": "1796"
+     "made": "1796",
+     "portrait": true
     },
     {
      "title": "马伦哥会战（勒热纳）",
@@ -1069,7 +1071,8 @@
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "note": "A 基本是单人像（波拿巴一人），按\"优先选场景\"改用 B。"
   },
   {
    "id": "s_it_2",
@@ -1215,7 +1218,8 @@
      ],
      "desc": "梅特涅的肖像",
      "depicts": 1815,
-     "made": "约 1815"
+     "made": "约 1815",
+     "portrait": true
     }
    ],
    "sources": [],

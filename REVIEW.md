@@ -5,7 +5,7 @@
 ## 一、国家阶段底图
 
 每个"国家 × 阶段"格子铺一张图。先看阶段划分对不对，再在候选图里勾一张（盘上现在用的标了"在用"）。
-挑图的标准：主体单一、一眼认得出；画的事落在本阶段里。"画的事"是画面里那件事的年份，"成画"是画或照片本身的年代。
+挑图的标准：优先选场景、不选单人肖像；主体一眼认得出；画的事落在本阶段里。图按极坐标整幅贴进扇形格子（只按格子比例轻裁），上边始终朝屏幕上方。"画的事"是画面里那件事的年份，"成画"是画或照片本身的年代。
 图全部来自维基共享资源，只收标为公共领域的；"依据"是维基共享资源页面上的标注，作者卒年没有逐张核对。
 
 ### 英国
@@ -109,7 +109,7 @@
   <br>来源：[Jacques-Louis_David_-_The_Coronation_of_Napoleon_(1805-1807).jpg](https://commons.wikimedia.org/wiki/File%3AJacques-Louis_David_-_The_Coronation_of_Napoleon_%281805-1807%29.jpg)
   <br>依据：维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详
 
-- [ ] **B**　拿破仑越过阿尔卑斯山（大卫）
+- [ ] **B**（单人像，不优先）　拿破仑越过阿尔卑斯山（大卫）
   <br>画的是：拿破仑骑着扬蹄的白马指向山顶
   <br>画的事：1800 年；成画：1801
   <br><img src="web/packs/c19/base/s_fr_2_b.webp" height="150">
@@ -236,14 +236,16 @@ A、B 是同一幅汉巴赫节版画的两个版本；原想用许布纳的《�
 
 **1789–1815　拿破仑统治**　- [ ] 阶段划分同意
 
-- [ ] **A**（在用）　阿尔科莱桥上的波拿巴（格罗）
+A 基本是单人像（波拿巴一人），按"优先选场景"改用 B。
+
+- [ ] **A**（单人像，不优先）　阿尔科莱桥上的波拿巴（格罗）
   <br>画的是：年轻的波拿巴举着旗冲上阿尔科莱桥
   <br>画的事：1796 年；成画：1796
   <br><img src="web/packs/c19/base/s_it_1_a.webp" height="150">
   <br>来源：[1801_Antoine-Jean_Gros_-_Bonaparte_on_the_Bridge_at_Arcole.jpg](https://commons.wikimedia.org/wiki/File%3A1801_Antoine-Jean_Gros_-_Bonaparte_on_the_Bridge_at_Arcole.jpg)
   <br>依据：维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详
 
-- [ ] **B**　马伦哥会战（勒热纳）
+- [ ] **B**（在用）　马伦哥会战（勒热纳）
   <br>画的是：马伦哥会战的战场
   <br>画的事：1800 年；成画：1801
   <br><img src="web/packs/c19/base/s_it_1_b.webp" height="150">
@@ -293,7 +295,7 @@ A、B 是同一幅汉巴赫节版画的两个版本；原想用许布纳的《�
   <br>来源：[CongressVienna.jpg](https://commons.wikimedia.org/wiki/File%3ACongressVienna.jpg)
   <br>依据：维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详
 
-- [ ] **B**　梅特涅像
+- [ ] **B**（单人像，不优先）　梅特涅像
   <br>画的是：梅特涅的肖像
   <br>画的事：1815 年；成画：约 1815
   <br><img src="web/packs/c19/base/s_at_1_b.webp" height="150">

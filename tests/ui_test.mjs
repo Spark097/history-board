@@ -68,7 +68,7 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   const base = await page.evaluate(() => ({ cells: (__board.layout.stageCells || []).length, big: (__board.layout.stageCells || []).filter(c => !c.small).length, subjects: __board.subjects.length, models: __board.modelsOn() }));
   ok(base.cells > 0 && base.subjects === base.big, `桌面：够大的底图格子 ${base.big} 个，铺上图的 ${base.subjects} 个`);
   // 圆点不压图像主体（主体框里一个圆点都没有）
-  const dotOnSub = await page.evaluate(() => { const S = __board.subjects; return __board.dotPositions().filter(d => S.some(s => d.x >= s.rect[0] && d.x <= s.rect[2] && d.y >= s.rect[1] && d.y <= s.rect[3] && __board.stageAt(...__board.project([d.x, d.y, 0])) === s.cell)).map(d => d.id); });
+  const dotOnSub = await page.evaluate(() => __board.dotPositions().filter(d => __board.onSubjectAt(d.x, d.y)).map(d => d.id));
   ok(dotOnSub.length === 0, `桌面：有圆点压在图像主体上：${dotOnSub.join('、')}`);
   // 圆点按问题着色：属于问题的是问题色，不属于的是灰色
   const colorOk = await page.evaluate(() => { const D = __board.dotPositions(), gray = D.filter(d => d.color.join() === '150,154,160').length, cols = new Set(D.map(d => d.color.join())); return { gray, cols: cols.size, probs: __app.events ? 0 : 0 }; });
@@ -227,6 +227,22 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   ok(far === 0, `桌面：转 45° 后有 ${far} 个年份字离年份路太远`);
   await page.click('#rot-r'); await page.click('#rot-r'); await page.waitForTimeout(900);
   await page.screenshot({ path: shots + 'desktop-rotated.png' });   // 转过 135°，给设计评审看
+  // 阶段图按极坐标贴进格子：任何旋转角度下，每张图的"上"在屏幕上都朝上（y 分量 < 0）；图的四个角对上格子的四个角
+  for (let k = 0; k <= 10; k++) {
+    if (k) { await page.evaluate(() => __board.rotate(37)); await page.waitForTimeout(700); }
+    await page.waitForFunction(() => __board.baseReady, null, { timeout: 20000 });
+    const bad = await page.evaluate(() => {
+      const out = [], near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6;
+      for (const f of __board.frames) {
+        const a = __board.project([...f.bottom, 0]), b = __board.project([...f.top, 0]);
+        if (!(b[1] - a[1] < 0)) out.push(f.id + ' 上边朝下');
+        if (![f.tl, f.tr, f.bl, f.br].every(p => f.corners.some(q => near(p, q))) || !f.corners.every(q => [f.tl, f.tr, f.bl, f.br].some(p => near(p, q)))) out.push(f.id + ' 四角没对上');
+      }
+      return { out, n: __board.frames.length, rot: Math.round(__board.view.rotationOrbit) };
+    });
+    ok(bad.n > 0 && !bad.out.length, `桌面：转到 ${bad.rot}° 时阶段图方向不对：${bad.out.join('、')}`);
+  }
+  await page.click('#reset'); await page.waitForTimeout(800);
   await page.click('#reset'); await page.waitForTimeout(800);
   ok(Math.abs(await page.evaluate(() => __board.view.rotationOrbit)) < 1, '桌面：复位后方向没有转回来');
   // 放大到能看见模型
