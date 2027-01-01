@@ -63,7 +63,7 @@ async function main() {
   // 年份：每十年一个，写在路面朝环内一侧（环内是空的，不会和格子挤）；首尾两年也标出来。
   // 区域名：写在每一簇格子旁边的空位上；全景用单字简称，放大到能看见模型时用全名；放不下就不显示（规则四）。
   let sel = null;
-  let years = [], regs = [], pds = [], sts = [], hss = [], qls = [], fts = [], sgs = [];
+  let years = [], regs = [], pds = [], sts = [], hss = [], qls = [], fts = [], sgs = [], evs = [];
   const regionOf = new Map(pack.regions.map(r => [r.id, r]));
   const ink = r => `rgb(${darken(darken(regionBase(r))).join(',')})`;
   function buildLabels() {
@@ -94,9 +94,13 @@ async function main() {
       + regs.map(l => `<span class="lab rg" style="color:${ink(l.r)}"></span>`).join('')
       + sts.map(l => `<span class="lab st" style="color:${ink(l.r)}">${esc(l.t.name)}</span>`).join('')
       + hss.map(l => `<span class="lab hs">${esc(l.text)}</span>`).join('')
-      + qls.map(l => `<span class="lab ql">${esc(l.text)}</span>`).join('')
+      + qls.map(l => { const c = board.problemColor(l.b.id); return `<span class="lab ql">${c ? `<i style="background:rgb(${c.join(',')})"></i>` : ''}${esc(l.text)}</span>`; }).join('')   // 问题名前一个色点，和它的色带对上
       + fts.map(l => `<span class="lab ft">${esc(l.text)}</span>`).join('')
       + sgs.map(l => `<span class="lab sg"><b style="color:${ink(l.r)}">${esc(l.r.name)}</b>${l.list.map(c => `<br><i>${c.from}</i> ${esc(narrow ? c.short || c.name : c.name)}`).join('')}</span>`).join('');   // 手机上写阶段简称，按住格子看全名
+    // 推近到一个国家时：这国所有事件和思想的"年份＋短名"（问题的名字另有 qls）
+    const short = x => { const t = x.short || (x.author ? ([...`${x.author}${x.title}`].length <= 12 ? `${x.author}${x.title}` : x.title) : x.title.replace(regionOf.get(x.region)?.name || '@@', '')); return [...t].length > 12 ? [...t].slice(0, 11).join('') + '…' : t; };
+    evs = framed ? current.filter(x => x.region === framed && !x.paths && L.byEvent.has(x.id)).map(x => ({ x, text: `${x.year} ${short(x)}` })) : [];
+    box.insertAdjacentHTML('beforeend', evs.map(l => `<span class="lab ev"><i>${l.x.year}</i> ${esc(l.text.slice(String(l.x.year).length + 1))}</span>`).join(''));
     const spans = [...box.querySelectorAll('.lab')];
     const rest = spans;
     years.forEach((l, i) => { l.el = rest[i]; });
@@ -108,9 +112,11 @@ async function main() {
     const n0 = years.length + pds.length + regs.length + sts.length + hss.length + qls.length;
     fts.forEach((l, i) => { l.el = rest[n0 + i]; });
     sgs.forEach((l, i) => { l.el = rest[n0 + fts.length + i]; });
+    evs.forEach((l, i) => { l.el = rest[n0 + fts.length + sgs.length + i]; });
     placeLabels();
   }
   let raf = 0;
+  const leaders = () => { let g = $('leaders'); if (!g) { $('labels').insertAdjacentHTML('afterbegin', '<svg id="leaders" width="100%" height="100%"></svg>'); g = $('leaders'); } return g; };
   function placeLabels() {
     if (raf) return;
     raf = requestAnimationFrame(() => {
@@ -214,6 +220,33 @@ async function main() {
         if (!onScreen(x, y) || hit(a) || onPiece(a)) { l.el.style.display = 'none'; continue; }
         take(a); put(l.el, x, y);
       }
+      // 推近一国时的事件标签：先找棋子旁边不压字、不压棋子、不压图的地方；找不到就放宽到只不压字（离棋子远一点）
+      const lines = [];
+      if (evs.length) {
+        const imgs = board.imageBoxes(), onImg = a => imgs.some(b => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]);
+        const sideL = document.body.classList.contains('has-side') ? $('side').getBoundingClientRect().left : w;
+        const inView = a => a[0] >= 2 && a[2] <= sideL - 2 && a[1] >= 2 && a[3] <= h - 2;
+        const P = evs.map(l => ({ l, p: board.pieceOf(l.x.id) })).filter(o => o.p).sort((a, b) => a.p.y - b.p.y);
+        for (const { p } of P) take(p.box);   // 棋子本身先占上
+        const ring = []; for (const r of [0, 14, 28, 44, 62, 84, 110, 140, 175]) for (const [dx, dy] of [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]]) ring.push([dx, dy, r]);
+        for (const { l, p } of P) {
+          l.el.style.display = ''; const bw = l.el.offsetWidth, bh = l.el.offsetHeight; let done = false;
+          for (const strict of [2, 1, 0]) {
+            for (const [dx, dy, r] of ring) {
+              const gx = (p.box[2] - p.box[0]) / 2 + 3 + r, gy = (p.box[3] - p.box[1]) / 2 + 2 + r * 0.6;
+              const x = p.x + dx * (gx + (dx ? bw / 2 : 0)), y = p.y + dy * (gy + (dy ? bh / 2 : 0)), a = [x - bw / 2, y - bh / 2, x + bw / 2, y + bh / 2];
+              if (!inView(a) || hit(a) || (strict >= 1 && onPiece(a)) || (strict >= 2 && onImg(a))) continue;
+              take(a); put(l.el, x, y); done = true;
+              // 离棋子远的标签画一根细引线，从标签边连到棋子
+              if (r >= 28) { const ex = Math.max(a[0], Math.min(a[2], p.x)), ey = Math.max(a[1], Math.min(a[3], p.y)); lines.push(`<line x1="${ex.toFixed(1)}" y1="${ey.toFixed(1)}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}"/>`); }
+              break;
+            }
+            if (done) break;
+          }
+          l.el.dataset.shown = done ? '1' : ''; if (!done) l.el.style.display = 'none';
+        }
+      }
+      leaders().innerHTML = lines.join('');
       for (const l of qls) {
         const show = sel && (sel.region === l.b.region || sel.problem === l.b.id);
         let done = false;
@@ -221,7 +254,7 @@ async function main() {
           // 写在问题那一道外端的延长线上（中段两旁常有问号棋子）；压到了就往两侧错开
           const [x0, y0] = board.project([...l.b.path[0], 0.1]), [x1, y1] = board.project([...l.b.path[1], 0.1]);
           const n = Math.hypot(x1 - x0, y1 - y0) || 1, u = [(x1 - x0) / n, (y1 - y0) / n], v = [-u[1], u[0]];
-          const hw = l.text.length * 6 + 4, hh = 9;
+          const hw = l.text.length * 6 + 10, hh = 9;   // 多出色点的宽度
           for (const off of [0, 18, -18, 36, -36]) {
             const [x, y] = push(x1 + v[0] * off, y1 + v[1] * off, u, hw * 2, hh * 2, 6), a = [x - hw, y - hh, x + hw, y + hh];
             const sideL = document.body.classList.contains('has-side') ? $('side').getBoundingClientRect().left : w;
@@ -334,8 +367,8 @@ async function main() {
     board.select(p); renderSide(null); renderLegend(); buildLabels();
     if (had && L.mode === 'disc') setInsets();
     // 聚焦一个国家：镜头推近，让它的扇形占满屏幕（扇形只拉宽不加厚，图要靠推近才变大）；取消就退回全景
-    if (L.mode === 'disc' && f) { framed = f; const wide = innerWidth > 640; board.frameRegion(f, wide ? [ui.legend.getBoundingClientRect().right + 20, 130, innerWidth - 20, innerHeight - 20] : [8, 96, innerWidth - 8, innerHeight - 8]); }
-    else if (L.mode === 'disc' && wasFramed) board.unframe();
+    if (L.mode === 'disc' && f) { framed = f; buildLabels(); const wide = innerWidth > 640; board.frameRegion(f, wide ? [ui.legend.getBoundingClientRect().right + 20, 130, innerWidth - 20, innerHeight - 20] : [8, 96, innerWidth - 8, innerHeight - 8]); }
+    else if (L.mode === 'disc' && wasFramed) { board.unframe(); }
     else if (L.mode === 'disc' && had) board.reset();
   }
 

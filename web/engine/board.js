@@ -208,6 +208,17 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     base.geo++;
     deckgl.setProps({ layers: layers() });
   }
+  // 色带切成几段：落在某张（显示着的）阶段图里的标 dim
+  const inRect = (r, x, y) => { const dx = x - r.c[0], dy = y - r.c[1]; return Math.abs(dx * r.ex[0] + dy * r.ex[1]) <= r.hw && Math.abs(dx * r.ey[0] + dy * r.ey[1]) <= r.hh; };
+  function barPieces() {
+    const rs = base.rects.filter(r => r.shown), out = [];
+    for (const d of data.bars || []) {
+      const [a, b] = [d.path[0], d.path[d.path.length - 1]], n = 80, pts = [...Array(n + 1).keys()].map(i => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]);
+      let cur = null;
+      pts.forEach((q, i) => { const dim = rs.some(r => inRect(r, ...q)); if (!cur || cur.dim !== dim) { if (cur) cur.path.push(q); cur = { d, dim, path: [q] }; out.push(cur); } else cur.path.push(q); });
+    }
+    return out.filter(p => p.path.length > 1);
+  }
   let placeTimer = 0;
   const schedulePlace = () => { clearTimeout(placeTimer); placeTimer = setTimeout(() => placeImages(false), 80); };
   // 世界坐标上的一点在不在某张图的主体（focus）上
@@ -395,9 +406,10 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
         getColor: d => [...LINE, state.sel && !(state.sel.region === d.h.region) ? 40 : 150], getWidth: 1.5, widthUnits: 'pixels', updateTriggers: { getColor: trig } }),
       // 问题持续的时段：一道区域色的线，从起始年到 to 那一年
       // 问题那一道：问题的颜色
-      new PathLayer({ id: 'bars', data: data.bars || [], getPath: d => d.path.map(([x, y]) => [x, y, 0.06]), pickable: true,
-        getColor: d => { const c = probColor.get(d.id) || NO_PROBLEM, on = !state.sel || lit(d); return [...c, on ? 230 : 50]; },
-        getWidth: d => (state.sel && state.sel.problem === d.id ? 7 : 4), widthUnits: 'pixels', capRounded: true, updateTriggers: { getColor: [trig, probColor.size], getWidth: trig } }),
+      // 问题色带：经过阶段图的那一段淡到 30%，不把图划开
+      new PathLayer({ id: 'bars', data: barPieces(), getPath: p => p.path.map(([x, y]) => [x, y, 0.06]), pickable: true,
+        getColor: p => { const d = p.d, c = probColor.get(d.id) || NO_PROBLEM, on = !state.sel || lit(d); return [...c, Math.round((on ? 230 : 50) * (p.dim ? 0.3 : 1))]; },
+        getWidth: p => (state.sel && state.sel.problem === p.d.id ? 7 : 4), widthUnits: 'pixels', capRounded: true, updateTriggers: { getColor: [trig, probColor.size], getWidth: trig } }),
       // 选中问题时：相关的事件、书沿着自己那一年的圈连到问题那一道上；跨国的同类问题之间连一道弧
       new PathLayer({ id: 'links', data: (state.sel && state.sel.links) || [], getPath: d => d.path.map(([x, y]) => [x, y, 0.07]),
         getColor: d => [...LINE, { theme: 235, cause: 235, answer: 200, path: 150 }[d.kind] ?? 160], getWidth: d => ({ theme: 3, cause: 2.2, answer: 1.8, path: 1.3 }[d.kind] ?? 1.4), widthUnits: 'pixels', parameters: { depthTest: false } }),   // 中性色（金色只给选中的年份圈）；事件 → 问题最粗，问题 → 书次之
@@ -576,6 +588,14 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     },
     // 世界坐标 → 屏幕像素（标签层、测试用）
     project(p) { let vp = null; try { vp = deckgl.getViewports()[0]; } catch { /* deck 还没画第一帧 */ } vp = vp || view.makeViewport({ width: state.size[0], height: state.size[1], viewState: state.view }); return vp.project(p); },
+    // 一件事的棋子在屏幕上的位置和大致矩形（放大时是模型，全景时是圆点）；不在盘上返回 null
+    pieceOf(id) {
+      const d = (data.icons || []).find(q => q.cell.event && q.cell.event.id === id); if (!d) return null;
+      if (modelsOn()) { const s = sizePx(d), [x, y] = api.project([d.cell.x, d.cell.y, heightOf(d.cell)]); return { x, y: y - 0.45 * s, box: [x - 0.39 * s, y - 0.9 * s, x + 0.39 * s, y] }; }
+      const [x, y] = api.project([d.x, d.y, 0]), r = pieceR(d) + 0.7; return { x, y, box: [x - r, y - r, x + r, y + r] };
+    },
+    // 屏幕上每张阶段图（整幅、正立）占的矩形
+    imageBoxes() { return base.rects.filter(r => r.shown).map(r => { const q = [r.tl, r.tr, r.bl, r.br].map(p => api.project([...p, 0])), xs = q.map(p => p[0]), ys = q.map(p => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }); },
     // 屏幕上每颗棋子大致占的矩形（标签避开棋子用）
     pieceBoxes() {
       if (!modelsOn()) return visibleDots().filter(d => !state.sel || lit(d.cell)).map(d => { const [x, y] = api.project([d.x, d.y, 0]), r = pieceR(d) + (state.sel ? 1.2 : 0) + 0.7; return [x - r, y - r, x + r, y + r]; });
