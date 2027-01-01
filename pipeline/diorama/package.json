@@ -1,0 +1,8 @@
+{
+  "name": "event-pieces",
+  "private": true,
+  "type": "module",
+  "description": "事件立体棋子出图工具（离线用，不进网页）",
+  "scripts": { "render": "node render.mjs" },
+  "devDependencies": { "three": "0.170.0", "esbuild": "0.24.0" }
+}
