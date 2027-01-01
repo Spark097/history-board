@@ -138,12 +138,19 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
       await page.waitForTimeout(900); await page.waitForFunction(() => __board.baseReady, null, { timeout: 20000 }); await page.waitForTimeout(300);
       await page.screenshot({ path: shots + 'desktop-legend.png' });
       const sz = await page.evaluate(id => __board.frames.filter(f => f.id.startsWith('s_' + id + '_') || __board.layout.stageCells.find(c => c.id === f.id).region === id).map(f => { const P = q => __board.project([...q, 0]), a = P(f.tl), c = P(f.br); return { id: f.id, s: Math.min(c[0] - a[0], c[1] - a[1]), shown: f.shown }; }), id);
+      // 推近以后：这国每件事、每本书都写出"年份＋短名"，标签两两不重叠
+      const lab = await page.evaluate(id => { const want = __app.events.filter(x => x.region === id && !x.paths).length, els = [...document.querySelectorAll('.lab.ev')].filter(e => e.style.display !== 'none'), r = els.map(e => e.getBoundingClientRect());
+        let over = 0; for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) if (r[i].left < r[j].right - 1 && r[i].right > r[j].left + 1 && r[i].top < r[j].bottom - 1 && r[i].bottom > r[j].top + 1) over++;
+        return { want, n: els.length, over }; }, id);
+      ok(lab.n === lab.want && lab.over === 0, `桌面：聚焦 ${id} 后事件标签 ${lab.n}/${lab.want} 个，重叠 ${lab.over} 对`);
       ok(sz.length && sz.every(x => x.shown && x.s >= IMG_FOCUS_MIN), `桌面：聚焦 ${id} 后阶段图太小：${sz.map(x => x.id + ' ' + (x.s | 0) + 'px').join('、')}`);
     }
     await btn.click();
     await page.waitForTimeout(300);
     ok(await page.evaluate(() => __app.layout.cells.every(c => !c.event || __board.heightOf(c) < 0.5)), `桌面：再点图例 ${id} 没有取消高亮`);
   }
+  // 电脑上图例整个放得下（不用滚动）
+  ok(await page.$eval('#legend', e => e.scrollHeight <= e.clientHeight + 1), '桌面：图例放不下，要滚动才看得全');
   // 环不能被图例挡住
   const legendRight = await page.$eval('#legend', e => e.getBoundingClientRect().right);
   const ringLeft = await page.evaluate(() => Math.min(...__app.layout.cells.map(c => __board.project([c.x, c.y, 0])[0])));

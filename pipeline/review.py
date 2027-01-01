@@ -3,7 +3,8 @@
 用法：python3 -I pipeline/review.py web/packs/c19 > REVIEW.md
 内容全部来自 pack.json 和 events.json，要改就改数据再跑。
 """
-import json, sys, urllib.parse
+import json
+import os, sys, urllib.parse
 
 
 
@@ -57,6 +58,14 @@ def main(d):
             out += [f"- [ ] {e.get('year', '')}　{e.get('title', r['event'])}　←　{r['title']}（{r['medium']}）",
                     f"  <br>来源：{r.get('source', '')}" + (f"；{r['note']}" if r.get('note') else ''), '']
         out += ['要你判断：正俯视时立体感够不够（凸起靠明暗表现，高低本身看不出）；油画、版画的深度估得对不对；要不要推广到全部 level 0 事件。', '']
+    # 内容阶段：1885–1914 的问题草稿（勾选后才写进数据）
+    dp = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'drafts_c19.json')
+    if os.path.exists(dp):
+        dr = json.load(open(dp, encoding='utf-8'))
+        out += ['## 四、1885–1914 年的问题（草稿，请勾选）', '', dr['note'], '']
+        for q in dr['problems']:
+            out += [f"- [ ] **{regions[q['region']]['name']} {q['from']}–{q['to']}　{q['title']}**　{q['line']}"]
+        out.append('')
     print('\n'.join(out))
 
 
