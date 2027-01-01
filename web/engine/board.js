@@ -97,75 +97,100 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
   }
 
   // ---------- 国家 × 阶段底图 ----------
-  // 所有格子的图合成到一张画布上，当一张贴图铺在盘面上（每格一张图，只裁剪、不拉伸）。
-  // 图像主体（focus，图里的比例坐标）对准格子的中心；为了对准可以把图再放大一点（最多 1.25 倍，放得太大只剩局部），还是盖不满就往边上挪。
+  // 所有格子的图合成到一张画布上，当一张贴图铺在盘面上。图按极坐标贴进扇形格子：
+  // u = (θ − θ起) / (θ止 − θ起) 沿弧走，v = (r − r内) / (r外 − r内) 沿半径走，整幅图都在格子里（四个角对四个角）。
+  // ① 先按格子"弧长 : 厚度"把图轻微裁一下，免得拉伸；裁的时候保住主体（focus），主体太宽就宁可留一点拉伸。
+  // ② 图的上边朝屏幕上方：格子朝外的方向在屏幕上朝上（上半圈），图的上边就是外沿；朝下（下半圈）就倒过来，上边是内沿。
+  //    盘面转过去、格子越过水平线时重新合成。
   const imgCache = new Map();
   const loadImg = url => { if (!imgCache.has(url)) imgCache.set(url, new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = url; })); return imgCache.get(url); };
   const FOCUS = [0.32, 0.28, 0.68, 0.72];   // 没标主体时：图的中间那块
-  const base = { canvas: null, E: 0, subjects: [], seq: 0 };
+  const base = { canvas: null, E: 0, subjects: [], frames: [], seq: 0, flips: '' };
   const imageOf = st => (st.candidates || [])[st.image ?? 0] || null;
+  const polW = (r, th) => [r * Math.cos(Math.PI - th), r * Math.sin(Math.PI - th)];   // 和 layout 的极坐标一致
+  const thOfW = (x, y, mid) => { let t = Math.PI - Math.atan2(y, x); while (t - mid > Math.PI) t -= 2 * Math.PI; while (mid - t > Math.PI) t += 2 * Math.PI; return t; };
+  // 格子的图上边朝外吗：格子中心往外挪一点，看屏幕上是不是往上走（按当前相机算，不用 deck 上一帧的视口）
+  function topOut(c) {
+    if (!state.view) return true;
+    const vp = view.makeViewport({ width: state.size[0], height: state.size[1], viewState: state.view }), mid = (c.a0 + c.a1) / 2, rm = (c.r0 + c.r1) / 2;
+    const a = vp.project([...polW(rm, mid), 0]), b = vp.project([...polW(rm + 1, mid), 0]);
+    return b[1] - a[1] < 0;
+  }
+  const flipKey = L => (L.stageCells || []).filter(c => !c.small).map(c => (topOut(c) ? 1 : 0)).join('');
+  // 图里的一点 (x 右, y 下，0–1) → 格子里的 (r, θ)
+  const toPolar = (c, out, x, y) => (out ? [c.r1 - (c.r1 - c.r0) * y, c.a0 + (c.a1 - c.a0) * x] : [c.r0 + (c.r1 - c.r0) * y, c.a1 - (c.a1 - c.a0) * x]);
+  // 画一个三角形：图上的三点 s 映射到画布上的三点 d（仿射），边上多描半个像素免得出缝
+  function tri(g, im, s, d) {
+    const [[x0, y0], [x1, y1], [x2, y2]] = s, [[u0, v0], [u1, v1], [u2, v2]] = d;
+    const den = x0 * (y1 - y2) + x1 * (y2 - y0) + x2 * (y0 - y1); if (!den) return;
+    const a = (u0 * (y1 - y2) + u1 * (y2 - y0) + u2 * (y0 - y1)) / den, b = (v0 * (y1 - y2) + v1 * (y2 - y0) + v2 * (y0 - y1)) / den;
+    const c = (u0 * (x2 - x1) + u1 * (x0 - x2) + u2 * (x1 - x0)) / den, dd = (v0 * (x2 - x1) + v1 * (x0 - x2) + v2 * (x1 - x0)) / den;
+    const e = (u0 * (x1 * y2 - x2 * y1) + u1 * (x2 * y0 - x0 * y2) + u2 * (x0 * y1 - x1 * y0)) / den, f = (v0 * (x1 * y2 - x2 * y1) + v1 * (x2 * y0 - x0 * y2) + v2 * (x0 * y1 - x1 * y0)) / den;
+    const cx = (u0 + u1 + u2) / 3, cy = (v0 + v1 + v2) / 3, grow = p => { const dx = p[0] - cx, dy = p[1] - cy, n = Math.hypot(dx, dy) || 1; return [p[0] + dx / n * 0.6, p[1] + dy / n * 0.6]; };
+    const q = d.map(grow);
+    g.save(); g.beginPath(); g.moveTo(q[0][0], q[0][1]); g.lineTo(q[1][0], q[1][1]); g.lineTo(q[2][0], q[2][1]); g.closePath(); g.clip();
+    g.setTransform(a, b, c, dd, e, f); g.drawImage(im, 0, 0); g.restore();
+  }
   // 格子太窄的（layout 标了 small）不铺图：纯色＋这一格最多的那类事的图标
   async function composeBase(L) {
     const my = ++base.seq; base.busy = true; const all = L.stageCells || [], cells = all.filter(c => !c.small && imageOf(c)), plain = all.filter(c => c.small);
-    if (!all.length) { base.canvas = null; base.subjects = []; base.busy = false; return; }
+    if (!all.length) { base.canvas = null; base.subjects = []; base.frames = []; base.busy = false; return; }
     const imgs = await Promise.all(cells.map(c => loadImg(packBase + imageOf(c).src)));
     const icons = await Promise.all(plain.map(c => (c.icon && art.has(c.icon) ? loadImg(art.get(c.icon)) : null)));
     if (my !== base.seq) return;
     const E = L.RMAX + 2, N = innerWidth < 700 ? 1 << 11 : 1 << 12;   // 贴图边长：手机 2K，电脑 4K
     const cv = document.createElement('canvas'); cv.width = cv.height = N;
     const g = cv.getContext('2d'), k = N / (2 * E);
-    const toPx = (x, y) => [(x + E) * k, (E - y) * k], toW = (px, py) => [px / k - E, E - py / k];
+    const toPx = (x, y) => [(x + E) * k, (E - y) * k];
     const clip = pts => { g.beginPath(); pts.forEach((p, j) => (j ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.clip(); };
-    const subjects = [];
-    // 圆点回到原位，下面再给压在主体上的挪开
-    for (const d of data.icons || []) { d.x = d.cell.x; d.y = d.cell.y; }
+    const subjects = [], frames = [];
+    for (const d of data.icons || []) { d.x = d.cell.x; d.y = d.cell.y; d.inSub = false; }
+    base.flips = flipKey(L);
     cells.forEach((c, i) => {
       const im = imgs[i]; if (!im) return;
-      const pts = c.polygon.map(([x, y]) => toPx(x, y)), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-      const bx0 = Math.min(...xs), bx1 = Math.max(...xs), by0 = Math.min(...ys), by1 = Math.max(...ys), diag = Math.hypot(bx1 - bx0, by1 - by0);
-      const f = imageOf(c).focus || FOCUS, iw = im.naturalWidth, ih = im.naturalHeight;
-      const fx = (f[0] + f[2]) / 2 * iw, fy = (f[1] + f[3]) / 2 * ih;
-      const cover = Math.max((bx1 - bx0) / iw, (by1 - by0) / ih);
-      // 主体对准 (tx, ty) 时图怎么摆；主体框换回世界坐标
-      const placeAt = (tx, ty) => {
-        const want = Math.max((tx - bx0) / fx, (bx1 - tx) / (iw - fx), (ty - by0) / fy, (by1 - ty) / (ih - fy));
-        const sc = Math.max(cover, Math.min(want, cover * 1.25));
-        const ox = Math.min(bx0, Math.max(bx1 - iw * sc, tx - fx * sc)), oy = Math.min(by0, Math.max(by1 - ih * sc, ty - fy * sc));
-        const a = toW(ox + f[0] * iw * sc, oy + f[1] * ih * sc), b = toW(ox + f[2] * iw * sc, oy + f[3] * ih * sc);
-        return { sc, ox, oy, tx, ty, rect: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])] };
-      };
-      // 主体摆在哪：格子里试一片位置，压到的圆点越少越好，其次主体留在格子里、靠近格子中心（点避开主体，主体也让着点）
-      const mine = (data.icons || []).filter(d => d.cell.region === c.region && inPoly(d.x, d.y, c.polygon));
-      const inRect = (r, x, y) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
-      const [cx, cy] = toPx(c.center.x, c.center.y);
-      let best = null;
-      for (const q of [c.center, ...c.foot]) {
-        const [tx, ty] = toPx(q.x, q.y), P = placeAt(tx, ty), r = P.rect;
-        let out = 0; for (let u = 0; u <= 2; u++) for (let v = 0; v <= 2; v++) if (!inPoly(r[0] + (r[2] - r[0]) * u / 2, r[1] + (r[3] - r[1]) * v / 2, c.polygon)) out++;
-        P.score = mine.filter(d => inRect(r, d.x, d.y)).length * 100 + out * 40 + Math.hypot(tx - cx, ty - cy) / diag * 100;
-        if (!best || P.score < best.score) best = P;
+      const out = topOut(c), f = imageOf(c).focus || FOCUS, iw = im.naturalWidth, ih = im.naturalHeight;
+      // ① 按格子的 弧长 : 厚度 裁图，裁框以主体为中心、不切掉主体
+      const rm = (c.r0 + c.r1) / 2, want = (c.a1 - c.a0) * rm / (c.r1 - c.r0);
+      let cw = iw, ch = ih;
+      if (iw / ih > want) cw = Math.min(iw, Math.max(ih * want, (f[2] - f[0]) * iw)); else ch = Math.min(ih, Math.max(iw / want, (f[3] - f[1]) * ih));
+      const cx0 = Math.max(0, Math.min(iw - cw, (f[0] + f[2]) / 2 * iw - cw / 2)), cy0 = Math.max(0, Math.min(ih - ch, (f[1] + f[3]) / 2 * ih - ch / 2));
+      // 网格：沿弧 nu 段、沿半径 nv 段，每段两个三角形
+      const nu = Math.max(6, Math.min(40, Math.ceil((c.a1 - c.a0) * rm / 1.2))), nv = 3;
+      const P = (x, y) => { const [r, th] = toPolar(c, out, x, y); return toPx(...polW(r, th)); };
+      const S = (x, y) => [cx0 + x * cw, cy0 + y * ch];
+      for (let a = 0; a < nu; a++) for (let b = 0; b < nv; b++) {
+        const x0 = a / nu, x1 = (a + 1) / nu, y0 = b / nv, y1 = (b + 1) / nv;
+        tri(g, im, [S(x0, y0), S(x1, y0), S(x1, y1)], [P(x0, y0), P(x1, y0), P(x1, y1)]);
+        tri(g, im, [S(x0, y0), S(x1, y1), S(x0, y1)], [P(x0, y0), P(x1, y1), P(x0, y1)]);
       }
-      g.save(); clip(pts);
-      g.drawImage(im, best.ox, best.oy, iw * best.sc, ih * best.sc);
-      g.fillStyle = `rgba(14,17,22,${WASH})`; g.fillRect(bx0, by0, bx1 - bx0, by1 - by0);
-      g.restore();
-      subjects.push({ id: c.id, region: c.region, cell: c, rect: best.rect });
-      // 还压在主体上的圆点：沿自己那一年的圈（半径不变，年份不变）挪到主体框外，不出格子
-      const mid = (c.a0 + c.a1) / 2;
+      const pts = c.polygon.map(([x, y]) => toPx(x, y)), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+      g.save(); clip(pts); g.fillStyle = `rgba(14,17,22,${WASH})`; g.fillRect(Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)); g.restore();
+      // 图的四个角、上边中点、下边中点落在世界坐标的哪里（测试用：四角对四角，上边朝屏幕上方）
+      const W = (x, y) => polW(...toPolar(c, out, x, y));
+      frames.push({ id: c.id, out, tl: W(0, 0), tr: W(1, 0), bl: W(0, 1), br: W(1, 1), top: W(0.5, 0), bottom: W(0.5, 1), corners: [polW(c.r0, c.a0), polW(c.r0, c.a1), polW(c.r1, c.a0), polW(c.r1, c.a1)] });
+      // 主体：focus 在裁框里的位置 → 格子里的一块 (r, θ)
+      const fx0 = Math.max(0, (f[0] * iw - cx0) / cw), fx1 = Math.min(1, (f[2] * iw - cx0) / cw), fy0 = Math.max(0, (f[1] * ih - cy0) / ch), fy1 = Math.min(1, (f[3] * ih - cy0) / ch);
+      const [ra, ta] = toPolar(c, out, fx0, fy0), [rb, tb] = toPolar(c, out, fx1, fy1);
+      const sub = { id: c.id, region: c.region, cell: c, r0: Math.min(ra, rb), r1: Math.max(ra, rb), t0: Math.min(ta, tb), t1: Math.max(ta, tb), mid: (c.a0 + c.a1) / 2 };
+      subjects.push(sub);
+      // 压在主体上的圆点：沿自己那一年的圈（半径不变）挪到主体外，不出格子，也不挪到别的圆点身上
+      const mine = (data.icons || []).filter(d => d.cell.region === c.region && inPoly(d.x, d.y, c.polygon));
       for (const d of mine) {
-        if (!inRect(best.rect, d.x, d.y)) continue;
-        const rr = Math.hypot(d.x, d.y); let th = Math.PI - Math.atan2(d.y, d.x);
-        while (th - mid > Math.PI) th -= 2 * Math.PI; while (mid - th > Math.PI) th += 2 * Math.PI;
+        if (!inSub(sub, d.x, d.y)) continue;
+        const rr = Math.hypot(d.x, d.y), th = thOfW(d.x, d.y, sub.mid);
         let moved = false;
-        for (const gap of [2, 1.7]) {   // 先要离别的圆点远一点，挪不出去再放宽
-          for (let s = 1; s < 60 && !moved; s++) for (const sg of [1, -1]) {
-            const t = th + sg * s * 0.5 / rr;
+        for (const gap of [2, 1.7]) {
+          // 从主体的两条边往外试，近的一边先试
+          const sides = th - sub.t0 < sub.t1 - th ? [[sub.t0, -1], [sub.t1, 1]] : [[sub.t1, 1], [sub.t0, -1]];
+          for (let s = 1; s < 60 && !moved; s++) for (const [edge, sg] of sides) {
+            const t = edge + sg * s * 0.5 / rr;
             if (t < c.a0 + 0.6 / rr || t > c.a1 - 0.6 / rr) continue;
-            const x = rr * Math.cos(-t + Math.PI), y = rr * Math.sin(-t + Math.PI);
-            if (!inRect(best.rect, x, y) && !mine.some(o => o !== d && Math.hypot(o.x - x, o.y - y) < gap)) { d.x = x; d.y = y; moved = true; break; }   // 也不挪到别的圆点身上
+            const [x, y] = polW(rr, t);
+            if (!mine.some(o => o !== d && Math.hypot(o.x - x, o.y - y) < gap)) { d.x = x; d.y = y; moved = true; break; }
           }
           if (moved) break;
         }
+        if (!moved) d.inSub = true;   // 挪不出去（主体两边都挤满了）：全景先不画，放大换成模型时再出来
       }
     });
     plain.forEach((c, i) => {
@@ -179,7 +204,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       const mine = (data.icons || []).filter(d => d.cell.region === c.region && inPoly(d.x, d.y, c.polygon));
       let spot = c.center, far = -1;
       for (let t = 0.15; t <= 0.86; t += 0.05) {
-        const rr = c.r0 + (c.r1 - c.r0) * t, th = (c.a0 + c.a1) / 2, x = rr * Math.cos(-th + Math.PI), y = rr * Math.sin(-th + Math.PI);
+        const [x, y] = polW(c.r0 + (c.r1 - c.r0) * t, (c.a0 + c.a1) / 2);
         const dmin = Math.min(99, ...mine.map(d => Math.hypot(d.x - x, d.y - y)));
         if (dmin > far) { far = dmin; spot = { x, y }; }
       }
@@ -187,14 +212,19 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       g.drawImage(im, px - w / 2, py - w / 2, w, w);
     });
     if (data.icons) nearest(data.icons);
-    Object.assign(base, { canvas: cv, E, subjects, busy: false });
+    Object.assign(base, { canvas: cv, E, subjects, frames, busy: false });
     deckgl.setProps({ layers: layers() });
     api.onBase && api.onBase();
   }
+  // 盘面转过以后：有格子越过了水平线（图的上边要换一头），就重新合成
+  let flipTimer = 0;
+  const checkFlips = () => { if (!state.L || !base.canvas) return; clearTimeout(flipTimer); flipTimer = setTimeout(() => { if (state.L && flipKey(state.L) !== base.flips) { base.busy = true; composeBase(state.L); } }, 80); };
   // 点在不在多边形里（射线法）
   const inPoly = (x, y, P) => { let o = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
   // 世界坐标上的一点落在哪个格子的图像主体上（主体框和格子的交集）
-  const subjectAt = (x, y) => base.subjects.find(s => x >= s.rect[0] && x <= s.rect[2] && y >= s.rect[1] && y <= s.rect[3] && inPoly(x, y, s.cell.polygon)) || null;
+  // 世界坐标上的一点在不在某格图像的主体上（主体是格子里的一块 r × θ）
+  function inSub(s, x, y) { const r = Math.hypot(x, y); if (r < s.r0 || r > s.r1) return false; const t = thOfW(x, y, s.mid); return t >= s.t0 && t <= s.t1; }
+  const subjectAt = (x, y) => base.subjects.find(s => inSub(s, x, y)) || null;
   const stageAt = (x, y) => (state.L && state.L.stageCells || []).find(c => inPoly(x, y, c.polygon)) || null;
 
   let data = { cells: [], icons: [], borders: [], decades: [], rings: [], periods: [], lanes: [] };
@@ -260,7 +290,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     const L = data.icons || [], keys = L.filter(d => d.key0), u = ppu();
     for (const d of L) d.hid = !d.key0 && keys.some(b => Math.hypot(b.x - d.x, b.y - d.y) * u < (badgeR(b) + dotR(d) + 1.4) * 1.42);
   };
-  const visibleDots = () => { covered(); return (data.icons || []).filter(d => !d.hid); };
+  const visibleDots = () => { covered(); return (data.icons || []).filter(d => !d.hid && !d.inSub); };
   const modelsOn = () => !hasBase() || (state.view && state.view.zoom >= state.fitZoom + 0.58);
   // 棋子大小（像素）：按它和最近一颗棋子的距离定，密的地方缩小，两颗棋子的图在屏幕上不相叠；
   // 棋子图里实物约占宽 0.78、高 0.9，所以中心距 d 时边长取 d/1.2。稀的地方最大 PIECE_MAX
@@ -341,7 +371,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
         getFillColor: d => [...eventColor(d.cell.event), !state.sel || lit(d.cell) ? 255 : 90], getLineColor: d => [255, 255, 255, !state.sel || lit(d.cell) ? 240 : 70],
         updateTriggers: { getPosition: base.seq, getRadius: [trig, zoomKey(), base.seq], getFillColor: [trig, probColor.size], getLineColor: trig, getLineWidth: trig }, parameters: { depthTest: false } }),
       // 关键事件（level 0）：圆章，问题色的底上画类别图标
-      new IconLayer({ id: 'badges', data: (data.icons || []).filter(d => d.key0 && badgeR(d) >= BADGE_MIN), visible: !modelsOn(), pickable: true, billboard: true, sizeUnits: 'pixels',
+      new IconLayer({ id: 'badges', data: visibleDots().filter(d => d.key0 && badgeR(d) >= BADGE_MIN), visible: !modelsOn(), pickable: true, billboard: true, sizeUnits: 'pixels',
         parameters: { depthTest: false }, getPosition: d => [d.x, d.y, 0.1], getIcon: d => ({ url: art.get(d.cell.event.kind), id: 'b|' + d.cell.event.kind, width: 256, height: 256, anchorY: 150 }),
         getSize: d => pieceR(d) * 2.3, getColor: d => [255, 255, 255, !state.sel || lit(d.cell) ? 255 : 70], updateTriggers: { getPosition: base.seq, getSize: [zoomKey(), base.seq], getColor: trig } }),
       new IconLayer({
@@ -386,6 +416,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     state.view.target = keepCenter(state.view);
     const vs = transition ? { ...state.view, transitionDuration: 600, transitionInterpolator: new LinearInterpolator(['target', 'zoom', 'rotationX', 'rotationOrbit']) } : state.view;
     deckgl.setProps(wasStep !== lineStep() || wasZoom !== zoomKey() || wasModels !== modelsOn() ? { viewState: vs, layers: layers() } : { viewState: vs });
+    checkFlips();
     onView && onView();
   }
 
@@ -489,7 +520,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     inStage(a, c) { for (const [px, py] of [[a[0], a[1]], [a[2], a[1]], [a[0], a[3]], [a[2], a[3]]]) { const [x, y] = this.unproject([px, py]); if (!inPoly(x, y, c.polygon)) return false; } return true; },
     stageAt(px, py) { const [x, y] = this.unproject([px, py]); return stageAt(x, y); },
     problemColor: id => probColor.get(id) || null, dotPositions: () => visibleDots().map(d => ({ id: d.cell.event.id, x: d.x, y: d.y, r: pieceR(d), key0: d.key0, color: eventColor(d.cell.event) })),
-    stageText, get subjects() { return base.subjects; }, get baseReady() { return !hasBase() || (!!base.canvas && !base.busy); },
+    stageText, get subjects() { return base.subjects; }, get frames() { return base.frames; }, onSubjectAt: (x, y) => !!subjectAt(x, y), get baseReady() { return !hasBase() || (!!base.canvas && !base.busy); },
     modelsOn, heightOf, lit, zoomedIn, cellPx, get view() { return state.view; }, get layout() { return state.L; }, get selection() { return state.sel; },
   };
   return api;
