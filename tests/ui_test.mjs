@@ -48,6 +48,33 @@ async function open(name, ctxOpts, query = '') {
 }
 const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|ERR_FAILED|net::/.test(t));
 
+// 可见标签两两不重叠（按真实尺寸量）
+const overlaps = page => page.evaluate(() => {
+  const R = [...document.querySelectorAll('#labels > *')].filter(e => e.id !== 'leaders' && e.style.display !== 'none' && e.offsetWidth).map(e => ({ t: e.textContent.slice(0, 12), r: e.getBoundingClientRect() }));
+  const bad = [];
+  for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) { const a = R[i].r, c = R[j].r; if (Math.min(a.right, c.right) - Math.max(a.left, c.left) > 1 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 1) bad.push(R[i].t + '×' + R[j].t); }
+  return bad;
+});
+const camOf = page => page.evaluate(() => { const v = __board.view; return [v.target[0], v.target[1], v.zoom, v.rotationOrbit || 0].map(x => +x.toFixed(4)).join(' '); });
+// 点一件事的棋子（电脑用鼠标，手机用触屏）：镜头一点不动；棋子不被卡片盖住；标签不重叠
+async function clickPieceCheck(page, id, tag, touch) {
+  const p = await page.evaluate(id => { const q = __board.pieceOf(id); return q && { x: q.x, y: q.y }; }, id);
+  if (!p) { ok(false, `${tag}：找不到 ${id} 的棋子`); return; }
+  const before = await camOf(page);
+  if (touch) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y);
+  await page.waitForTimeout(1200);
+  const after = await camOf(page);
+  ok(before === after, `${tag}：点 ${id} 后镜头动了（${before} → ${after}）`);
+  const covered = await page.evaluate(id => { const q = __board.pieceOf(id), r = document.querySelector('#side').getBoundingClientRect(), b = q.box; return !document.querySelector('#side').hidden && b[0] < r.right && b[2] > r.left && b[1] < r.bottom && b[3] > r.top; }, id);
+  ok(!covered, `${tag}：点 ${id} 后棋子被卡片盖住了`);
+  const bad = await overlaps(page); ok(!bad.length, `${tag}：点 ${id} 后标签重叠：${bad.slice(0, 4).join('，')}`);
+  const x = await page.evaluate(() => { const L = [...document.querySelectorAll('#leaders line')].map(l => ['x1', 'y1', 'x2', 'y2'].map(k => +l.getAttribute(k)));
+    const d = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); let n = 0;
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const [a, b] = [L[i], L[j]], A = a.slice(0, 2), B = a.slice(2), C = b.slice(0, 2), D = b.slice(2); if (d(A, B, C) * d(A, B, D) < 0 && d(C, D, A) * d(C, D, B) < 0) n++; }
+    return n; });
+  ok(x === 0, `${tag}：点 ${id} 后引线交叉 ${x} 处`);
+}
+
 // ---------- 桌面 ----------
 {
   const { page, ctx, logs } = await open('desktop', { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
@@ -160,6 +187,22 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
     ok(a.rot === rot0 && b.rot === rot0 && c.rot === rot0, `桌面：点扇区/棋子/空白时盘面转了（${rot0} → ${a.rot} → ${b.rot} → ${c.rot}）`);
     ok(card.open && b.x === a.x && b.y === a.y && b.z === a.z, `桌面：推近后点棋子镜头动了，或卡片没开（${JSON.stringify(a)} → ${JSON.stringify(b)}）`);
     ok(card.all, '桌面：卡片上没有"在盘上显示整组"按钮');
+  }
+  // 全景点棋子：镜头不动（不为卡片让位）；推近法国后点几颗棋子：镜头不动，被卡片盖住就换边，标签不重叠
+  {
+    await page.evaluate(() => __board.deck.props.onClick({ object: null })); await page.waitForTimeout(600);
+    await page.click('#reset'); await page.waitForTimeout(1500);
+    ok(!(await overlaps(page)).length, '桌面：全景标签重叠：' + (await overlaps(page)).slice(0, 4).join('，'));
+    await clickPieceCheck(page, 'e059', '桌面全景', false);
+    await page.evaluate(() => __board.deck.props.onClick({ object: null })); await page.waitForTimeout(600);
+    await page.evaluate(() => __board.onRegion('fr')); await page.waitForTimeout(1500);
+    ok(!(await overlaps(page)).length, '桌面：推近法国后标签重叠');
+    // 最靠右的那颗法国棋子（多半在卡片底下）
+    const right = await page.evaluate(() => __app.events.filter(e => e.region === 'fr' && __board.pieceOf(e.id)).map(e => [e.id, __board.pieceOf(e.id).x]).sort((a, b) => b[1] - a[1])[0][0]);
+    for (const id of [right, 'e087', 'e059']) await clickPieceCheck(page, id, '桌面推近', false);
+    await page.screenshot({ path: shots + 'fr-card.png' });
+    await page.evaluate(() => __board.deck.props.onClick({ object: null })); await page.waitForTimeout(600);
+    await page.click('#reset'); await page.waitForTimeout(1500);
   }
   // 电脑上图例整个放得下（不用滚动）
   ok(await page.$eval('#legend', e => e.scrollHeight <= e.clientHeight + 1), '桌面：图例放不下，要滚动才看得全');
@@ -308,6 +351,15 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   const box = await page.locator('#side').boundingBox();
   ok(box && box.y > 844 * 0.4 && box.width >= 380, '手机：侧栏没有变成底部抽屉');
   await page.screenshot({ path: shots + 'mobile-selected.png' });
+  // 全景点棋子、推近一国后点棋子：镜头都不动，标签不重叠
+  await page.evaluate(() => __board.deck.props.onClick({ object: null })); await page.waitForTimeout(800);
+  ok(!(await overlaps(page)).length, '手机：全景标签重叠：' + (await overlaps(page)).slice(0, 4).join('，'));
+  await clickPieceCheck(page, 'e059', '手机全景', true);
+  await page.evaluate(() => __board.deck.props.onClick({ object: null })); await page.waitForTimeout(800);
+  await page.evaluate(() => __board.onRegion('fr')); await page.waitForTimeout(1500);
+  ok(!(await overlaps(page)).length, '手机：推近法国后标签重叠');
+  for (const id of ['e087', 'e059', 'e025']) await clickPieceCheck(page, id, '手机推近', true);
+  await page.screenshot({ path: shots + 'mobile-fr-card.png' });
   const errs = filterFontErrors(logs);
   ok(!errs.length, '手机：控制台有错误：' + errs.join(' | '));
   await ctx.close();

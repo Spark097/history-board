@@ -128,6 +128,8 @@ async function main() {
       const hit = a => cellsOf(a).some(k => (grid.get(k) || []).some(b => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]));
       const take = a => cellsOf(a).forEach(k => { if (!grid.has(k)) grid.set(k, []); grid.get(k).push(a); });
       const onScreen = (x, y) => x > -40 && x < w + 40 && y > -20 && y < h + 20;
+      const card = document.body.classList.contains('has-side') ? $('side').getBoundingClientRect() : null;
+      const offCard = a => !card || a[2] < card.left - 4 || a[0] > card.right + 4 || a[3] < card.top - 4 || a[1] > card.bottom + 4;
       const put = (el, x, y) => { el.style.display = ''; el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; };
       // 沿屏幕方向 u 把一个 w×h 的标签推出去，让它的边贴着 (x, y) 外 gap 像素
       const push = (x, y, u, w, h, gap) => { const e = Math.abs(u[0]) * w / 2 + Math.abs(u[1]) * h / 2 + gap; return [x + u[0] * e, y + u[1] * e]; };
@@ -225,13 +227,13 @@ async function main() {
       if (evs.length && board.zoomOverFit() < 0.5) { for (const l of evs) { l.el.style.display = 'none'; l.el.dataset.shown = ''; } }
       else if (evs.length) {
         const imgs = board.imageBoxes(), onImg = a => imgs.some(b => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]);
-        // 卡片挡住的地方不写：电脑上是右侧栏（左边界），手机上是底部抽屉（上边界）
-        const sr = document.body.classList.contains('has-side') ? $('side').getBoundingClientRect() : null, drawer = sr && sr.left < 20;
-        const sideL = sr && !drawer ? sr.left : w, bottom = drawer ? sr.top : h;
-        const inView = a => a[0] >= 2 && a[2] <= sideL - 2 && a[1] >= 2 && a[3] <= bottom - 2;
+        // 卡片挡住的地方不写（卡片可能在右边、左边、底部或顶部）
+        const inView = a => a[0] >= 2 && a[2] <= w - 2 && a[1] >= 2 && a[3] <= h - 2 && offCard(a);
         const P = evs.map(l => ({ l, p: board.pieceOf(l.x.id) })).filter(o => o.p).sort((a, b) => a.p.y - b.p.y);
         for (const { p } of P) take(p.box);   // 棋子本身先占上
         const ring = []; for (const r of [0, 14, 28, 44, 62, 84, 110, 140, 175]) for (const [dx, dy] of [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]]) ring.push([dx, dy, r]);
+        const segs0 = [], xing = (a, b) => { const d = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+          return d([a[0], a[1]], [a[2], a[3]], [b[0], b[1]]) * d([a[0], a[1]], [a[2], a[3]], [b[2], b[3]]) < 0 && d([b[0], b[1]], [b[2], b[3]], [a[0], a[1]]) * d([b[0], b[1]], [b[2], b[3]], [a[2], a[3]]) < 0; };
         for (const { l, p } of P) {
           l.el.style.display = ''; const bw = l.el.offsetWidth, bh = l.el.offsetHeight; let done = false;
           for (const strict of [2, 1, 0]) {
@@ -239,9 +241,13 @@ async function main() {
               const gx = (p.box[2] - p.box[0]) / 2 + 3 + r, gy = (p.box[3] - p.box[1]) / 2 + 2 + r * 0.6;
               const x = p.x + dx * (gx + (dx ? bw / 2 : 0)), y = p.y + dy * (gy + (dy ? bh / 2 : 0)), a = [x - bw / 2, y - bh / 2, x + bw / 2, y + bh / 2];
               if (!inView(a) || hit(a) || (strict >= 1 && onPiece(a)) || (strict >= 2 && onImg(a))) continue;
+              // 要画引线的位置：引线不能和已有的引线交叉
+              const sg = r >= 28 ? [Math.max(a[0], Math.min(a[2], p.x)), Math.max(a[1], Math.min(a[3], p.y)), p.x, p.y] : null;
+              if (sg && segs0.some(t => xing(sg, t))) continue;
+              if (sg) segs0.push(sg);
               take(a); put(l.el, x, y); done = true;
               // 离棋子远的标签画一根细引线，从标签边连到棋子
-              if (r >= 28) { const ex = Math.max(a[0], Math.min(a[2], p.x)), ey = Math.max(a[1], Math.min(a[3], p.y)); lines.push(`<line x1="${ex.toFixed(1)}" y1="${ey.toFixed(1)}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}"/>`); }
+              if (r >= 28) { const ex = Math.max(a[0], Math.min(a[2], p.x)), ey = Math.max(a[1], Math.min(a[3], p.y)); lines.push([l.el, `<line x1="${ex.toFixed(1)}" y1="${ey.toFixed(1)}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}"/>`, [ex, ey, p.x, p.y]]); }
               break;
             }
             if (done) break;
@@ -249,7 +255,6 @@ async function main() {
           l.el.dataset.shown = done ? '1' : ''; if (!done) l.el.style.display = 'none';
         }
       }
-      leaders().innerHTML = lines.join('');
       for (const l of qls) {
         const show = sel && (sel.region === l.b.region || sel.problem === l.b.id);
         let done = false;
@@ -260,8 +265,7 @@ async function main() {
           const hw = l.text.length * 6 + 10, hh = 9;   // 多出色点的宽度
           for (const off of [0, 18, -18, 36, -36]) {
             const [x, y] = push(x1 + v[0] * off, y1 + v[1] * off, u, hw * 2, hh * 2, 6), a = [x - hw, y - hh, x + hw, y + hh];
-            const sideL = document.body.classList.contains('has-side') ? $('side').getBoundingClientRect().left : w;
-            if (!onScreen(x, y) || a[0] < 0 || a[2] > sideL - 4 || hit(a) || onPiece(a)) continue;   // 整个写在侧栏左边
+            if (!onScreen(x, y) || a[0] < 0 || a[2] > w || !offCard(a) || hit(a) || onPiece(a)) continue;   // 不写在卡片底下
             take(a); put(l.el, x, y); done = true; break;
           }
         }
@@ -282,6 +286,19 @@ async function main() {
         }
         if (!placed) l.el.style.display = 'none';
       }
+      // 最后按真实尺寸再量一遍：估算的字宽有几像素误差，两两压到的，藏掉后放的那个
+      const shown = [...$('labels').children].filter(el => el.id !== 'leaders' && el.style.display !== 'none' && el.offsetWidth);
+      // 引线也一样：和已画的引线交叉的，连标签一起藏掉（交叉了就分不清哪根指哪颗棋子）
+      const kept = [], segOf = new Map(lines.map(x => [x[0], x[2]])), segs = [];
+      const cross = (a, b) => { const d = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+        const A = [a[0], a[1]], B = [a[2], a[3]], C = [b[0], b[1]], D = [b[2], b[3]];
+        return d(A, B, C) * d(A, B, D) < 0 && d(C, D, A) * d(C, D, B) < 0; };
+      for (const el of shown) {
+        const r = el.getBoundingClientRect(), sg = segOf.get(el);
+        if (kept.some(q => r.left < q.right - 0.5 && r.right > q.left + 0.5 && r.top < q.bottom - 0.5 && r.bottom > q.top + 0.5) || (sg && segs.some(t => cross(sg, t)))) { el.style.display = 'none'; el.dataset.shown = ''; }
+        else { kept.push(r); if (sg) segs.push(sg); }
+      }
+      leaders().innerHTML = lines.filter(([el]) => el.style.display !== 'none').map(x => x[1]).join('');
     });
   }
 
@@ -368,7 +385,6 @@ async function main() {
     // 不再把扇形拉宽（格子只变宽不变厚，图不会变大）：聚焦靠推近镜头
     if (focusRegion) { focusRegion = null; build(); }
     board.select(p); renderSide(null); renderLegend(); buildLabels();
-    if (had && L.mode === 'disc') setInsets();
     // 聚焦一个国家：镜头推近，让它的扇形占满屏幕（扇形只拉宽不加厚，图要靠推近才变大）；取消就退回全景
     if (L.mode === 'disc' && f) { framed = f; buildLabels(); const wide = innerWidth > 640; board.frameRegion(f, wide ? [ui.legend.getBoundingClientRect().right + 20, 130, innerWidth - 20, innerHeight - 20] : [8, 96, innerWidth - 8, innerHeight - 8]); }
     else if (L.mode === 'disc' && wasFramed) { board.unframe(); }
@@ -389,12 +405,19 @@ async function main() {
     const r = $('side').getBoundingClientRect(), wide = innerWidth > 640;
     const box = wide ? [ui.legend.getBoundingClientRect().right + 30, 80, r.left - 30, innerHeight - 30] : [20, 100, innerWidth - 20, r.top - 50];
     // 圆盘：点棋子镜头不动（推近了也不拉远），只开卡片、亮同组；要看整组，点卡片上的"在盘上显示整组"
-    if (L.mode === 'disc' && !fly) { if (!framed && board.zoomOverFit() < 0.3) { setInsets(); board.reset(); } }
+    if (L.mode === 'disc' && !fly) placeCard(e.id);
     else if (fly) board.flyTo(cell);
     else if (sel.chain) board.frame([...sel.chain].map(id => L.byEvent.get(id)).filter(Boolean), box);
     else if (e.group) board.frame(board.groupCells(e.group), box);   // 有事件组：整组都放进画面
     else board.showInside(cell, box);
     buildLabels();
+  }
+  // 卡片盖住了选中的棋子：只把卡片换到另一侧（电脑：右 → 左；手机：底 → 顶），镜头不动
+  function placeCard(id) {
+    const side = $('side'); side.classList.remove('flip');
+    const p = board.pieceOf(id); if (!p) return;
+    const r = side.getBoundingClientRect(), b = p.box;
+    if (b[0] < r.right && b[2] > r.left && b[1] < r.bottom && b[3] > r.top) side.classList.add('flip');
   }
   // 链：问题记"由哪些事引出"(from)，思想记"回应哪些问题"(answers)。点问题或思想时，整条链亮起来
   const byId = id => current.find(x => x.id === id);
@@ -459,7 +482,7 @@ async function main() {
   }
   function renderSide(e) {
     const side = $('side');
-    if (!e) { side.hidden = true; document.body.classList.remove('has-side'); return; }
+    if (!e) { side.hidden = true; side.classList.remove('flip'); document.body.classList.remove('has-side'); return; }
     side.hidden = false; document.body.classList.add('has-side');
     const when = e.month ? `${e.year} 年 ${e.month} 月` : `${e.year} 年`;
     const src = (e.sources || []).filter(s => s && s.name);
@@ -486,7 +509,9 @@ async function main() {
     const sa = side.querySelector('.showall');
     if (sa) sa.onclick = () => { framed = null; buildLabels(); const r = side.getBoundingClientRect(), wide = innerWidth > 640;
       const top = ($('era') && $('era').getClientRects().length ? $('era').getBoundingClientRect().bottom : 100) + 16;   // 时期条下面
-      board.frame(mates, wide ? [ui.legend.getBoundingClientRect().right + 30, top, r.left - 30, innerHeight - 30] : [20, 150, innerWidth - 20, r.top - 20]); };
+      const flip = side.classList.contains('flip');
+      board.frame(mates, wide ? (flip ? [r.right + 30, top, innerWidth - 30, innerHeight - 30] : [ui.legend.getBoundingClientRect().right + 30, top, r.left - 30, innerHeight - 30])
+        : (flip ? [20, r.bottom + 20, innerWidth - 20, innerHeight - 20] : [20, 150, innerWidth - 20, r.top - 20])); };
     side.querySelectorAll('.group button').forEach(b => { b.onclick = () => select(current.find(x => x.id === b.dataset.id), { fly: L.mode !== 'disc' }); });
     // 手机的底部抽屉：新开的卡片从顶上看起（标题、说明、按钮）；电脑侧栏里把当前这件滚进来
     if (innerWidth <= 640) side.scrollTop = 0; else side.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
@@ -505,7 +530,7 @@ async function main() {
 
   // 告诉引擎界面挡住了哪几条边，"整个环"就摆在剩下的地方
   // 侧栏开着时右边也让出来（圆盘整个挪到侧栏左边）
-  const setInsets = () => board.setInsets(innerWidth > 640 ? { left: 262, top: 120, right: document.body.classList.contains('has-side') ? 350 : 8 } : { left: 8, top: 92, right: 8 });
+  const setInsets = () => board.setInsets(innerWidth > 640 ? { left: 262, top: 120, right: 8 } : { left: 8, top: 92, right: 8 });
   setInsets();
   addEventListener('resize', setInsets);
   addEventListener('resize', () => fitEra && renderLegend());   // 时间轴宽度变了，重新量字
