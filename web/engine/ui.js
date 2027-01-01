@@ -222,10 +222,13 @@ async function main() {
       }
       // 推近一国时的事件标签：先找棋子旁边不压字、不压棋子、不压图的地方；找不到就放宽到只不压字（离棋子远一点）
       const lines = [];
-      if (evs.length) {
+      if (evs.length && board.zoomOverFit() < 0.5) { for (const l of evs) { l.el.style.display = 'none'; l.el.dataset.shown = ''; } }
+      else if (evs.length) {
         const imgs = board.imageBoxes(), onImg = a => imgs.some(b => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]);
-        const sideL = document.body.classList.contains('has-side') ? $('side').getBoundingClientRect().left : w;
-        const inView = a => a[0] >= 2 && a[2] <= sideL - 2 && a[1] >= 2 && a[3] <= h - 2;
+        // 卡片挡住的地方不写：电脑上是右侧栏（左边界），手机上是底部抽屉（上边界）
+        const sr = document.body.classList.contains('has-side') ? $('side').getBoundingClientRect() : null, drawer = sr && sr.left < 20;
+        const sideL = sr && !drawer ? sr.left : w, bottom = drawer ? sr.top : h;
+        const inView = a => a[0] >= 2 && a[2] <= sideL - 2 && a[1] >= 2 && a[3] <= bottom - 2;
         const P = evs.map(l => ({ l, p: board.pieceOf(l.x.id) })).filter(o => o.p).sort((a, b) => a.p.y - b.p.y);
         for (const { p } of P) take(p.box);   // 棋子本身先占上
         const ring = []; for (const r of [0, 14, 28, 44, 62, 84, 110, 140, 175]) for (const [dx, dy] of [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]]) ring.push([dx, dy, r]);
@@ -385,7 +388,8 @@ async function main() {
     // 侧栏（手机上是底部抽屉）以外能看见沙盘的那块区域
     const r = $('side').getBoundingClientRect(), wide = innerWidth > 640;
     const box = wide ? [ui.legend.getBoundingClientRect().right + 30, 80, r.left - 30, innerHeight - 30] : [20, 100, innerWidth - 20, r.top - 50];
-    if (L.mode === 'disc' && !fly) { setInsets(); board.reset(); }                  // 圆盘一屏就是全部：点开一组不放大，看那一圈
+    // 圆盘：点棋子镜头不动（推近了也不拉远），只开卡片、亮同组；要看整组，点卡片上的"在盘上显示整组"
+    if (L.mode === 'disc' && !fly) { if (!framed && board.zoomOverFit() < 0.3) { setInsets(); board.reset(); } }
     else if (fly) board.flyTo(cell);
     else if (sel.chain) board.frame([...sel.chain].map(id => L.byEvent.get(id)).filter(Boolean), box);
     else if (e.group) board.frame(board.groupCells(e.group), box);   // 有事件组：整组都放进画面
@@ -474,10 +478,18 @@ async function main() {
       h += `<h3>${esc(groupName.get(e.group))} · ${mates.length} 件</h3><ol class="group">${mates.map((x, i) =>
         `<li><button data-id="${esc(x.id)}"${x.id === e.id ? ' aria-current="true"' : ''}><i class="seq">${i + 1}</i><b>${x.year}${x.month ? '.' + x.month : ''}</b> ${esc(x.title)}<small>${esc(regionName.get(x.region))}</small></button></li>`).join('')}</ol>`;
     }
+    // 圆盘上点棋子镜头不动：同组或同链的事不在画面里时，由用户决定要不要拉远看整组
+    const mates = L.mode === 'disc' ? (sel && sel.chain ? [...sel.chain].map(id => L.byEvent.get(id)).filter(Boolean) : e.group ? board.groupCells(e.group) : []) : [];
+    if (mates.length > 1) h = h.replace('</h2>', '</h2><button class="showall">在盘上显示整组（' + mates.length + ' 件）</button>');
     side.innerHTML = h;
     side.querySelector('.close').onclick = () => select(null);
+    const sa = side.querySelector('.showall');
+    if (sa) sa.onclick = () => { framed = null; buildLabels(); const r = side.getBoundingClientRect(), wide = innerWidth > 640;
+      const top = ($('era') && $('era').getClientRects().length ? $('era').getBoundingClientRect().bottom : 100) + 16;   // 时期条下面
+      board.frame(mates, wide ? [ui.legend.getBoundingClientRect().right + 30, top, r.left - 30, innerHeight - 30] : [20, 150, innerWidth - 20, r.top - 20]); };
     side.querySelectorAll('.group button').forEach(b => { b.onclick = () => select(current.find(x => x.id === b.dataset.id), { fly: L.mode !== 'disc' }); });
-    side.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+    // 手机的底部抽屉：新开的卡片从顶上看起（标题、说明、按钮）；电脑侧栏里把当前这件滚进来
+    if (innerWidth <= 640) side.scrollTop = 0; else side.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
   }
 
   addEventListener('keydown', ev => { if (ev.key === 'Escape') select(null); });
