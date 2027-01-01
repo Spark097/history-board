@@ -28,6 +28,7 @@ async function main() {
   const tests = testEvents(pack);
 
   const board = createBoard({ parent: $('stage'), pack, packBase: base, onSelect: select, onView: placeLabels });
+  board.onRegion = r => pick(sel && sel.region === r ? null : { region: r });
   board.onBase = () => placeLabels();
   // 手机上按住一格（半秒）看这一格的阶段名和图的来历；手指一动或松开就收起
   {
@@ -314,14 +315,20 @@ async function main() {
       });
     }
   }
-  // 图例选中：只换高亮，不动镜头、不开侧栏
+  // 图例选中：换高亮、不开侧栏；选的是国家时镜头推近到它的扇形
+  let framed = null;   // 镜头推近到了哪个国家
   function pick(p) {
-    const had = document.body.classList.contains('has-side');
+    const had = document.body.classList.contains('has-side'), wasFramed = framed; framed = null;
     sel = p;
-    // 点了一个国家：它的扇形展开到一半，别的扇形压窄（盘的大小不变）；取消就恢复
     const f = (p && p.region) || null;
-    if (f !== focusRegion) { focusRegion = f; build(); } board.select(p); renderSide(null); renderLegend(); buildLabels();
-    if (had && L.mode === 'disc') { setInsets(); board.reset(); }
+    // 不再把扇形拉宽（格子只变宽不变厚，图不会变大）：聚焦靠推近镜头
+    if (focusRegion) { focusRegion = null; build(); }
+    board.select(p); renderSide(null); renderLegend(); buildLabels();
+    if (had && L.mode === 'disc') setInsets();
+    // 聚焦一个国家：镜头推近，让它的扇形占满屏幕（扇形只拉宽不加厚，图要靠推近才变大）；取消就退回全景
+    if (L.mode === 'disc' && f) { framed = f; const wide = innerWidth > 640; board.frameRegion(f, wide ? [ui.legend.getBoundingClientRect().right + 20, 130, innerWidth - 20, innerHeight - 20] : [8, 96, innerWidth - 8, innerHeight - 8]); }
+    else if (L.mode === 'disc' && wasFramed) board.unframe();
+    else if (L.mode === 'disc' && had) board.reset();
   }
 
   // ---------- 选择与侧栏 ----------

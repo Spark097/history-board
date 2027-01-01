@@ -100,7 +100,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
   // 每格的底色：同一张图模糊、调暗后铺满整格（所有格子合成一张画布贴在盘面上）。
   // 图本身不弯、不裁、不变形：在格子里找最大的正立矩形（边和屏幕对齐，宽高比 = 原图），整幅图放进去；
   // 盘面转了就重新找，图始终正立。矩形短边在屏幕上不到 IMG_MIN 像素的格子不放图，只放这一格最多的那类事的图标；放大或点开扇区后再显示。
-  const IMG_MIN = 60;
+  const IMG_MIN = 24;
   const imgCache = new Map();
   const loadImg = url => { if (!imgCache.has(url)) imgCache.set(url, new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = url; })); return imgCache.get(url); };
   const FOCUS = [0.32, 0.28, 0.68, 0.72];   // 没标主体时：图的中间那块
@@ -404,7 +404,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     },
     onResize: ({ width, height }) => { state.size = [width, height]; if (state.L) { refit(); if (!state.moved) api.reset(false); else setView(state.view); } },
     getTooltip: ({ object }) => { const e = eventOf(object); if (e) return { text: `${e.year} ${e.title}`, className: 'deck-tip' }; return object && object.polygon && object.from != null ? { text: stageText(object), className: 'deck-tip' } : null; },
-    onClick: info => onSelect(eventOf(info.object)),
+    onClick: info => { const o = info.object, e = eventOf(o); if (!e && o && o.polygon && o.from != null && api.onRegion) return api.onRegion(o.region); onSelect(e); },   // 点在阶段格子上（不是棋子）：聚焦这个区域
     layers: [],
   });
 
@@ -485,6 +485,23 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       const lo = state.fitZoom - 0.5, f = fitBox(pts, box, lo, Math.max(lo, Math.log2(MODEL_MIN_PX * 2.2 / R)), state.view);
       setView({ ...state.view, ...f }, true);
     },
+    // 一个区域的扇形（它所有阶段格子）装满屏幕上 box 这块区域：推近镜头，图跟着变大
+    // 一个区域的扇形（它所有阶段格子）装满屏幕上 box 这块区域：先把扇形转到正上方（格子的厚度朝上下，横幅的图能放大一半），再推近镜头
+    frameRegion(region, box) {
+      const cs = ((state.L && state.L.stageCells) || []).filter(c => c.region === region); if (!cs.length) return;
+      if (this.rotBefore == null) this.rotBefore = home.rotationOrbit || 0;
+      const a0 = Math.min(...cs.map(c => c.a0)), a1 = Math.max(...cs.map(c => c.a1)), mid = polW(50, (a0 + a1) / 2);
+      // 两个转向里挑让扇形中点落在盘心正上方的那个
+      const phi = Math.atan2(mid[1], mid[0]) * 180 / Math.PI, cands = [90 - phi, phi - 90];
+      const up = rot => { const vp = view.makeViewport({ width: state.size[0], height: state.size[1], viewState: { ...state.view, rotationOrbit: rot } }), o = vp.project([0, 0, 0]), q = vp.project([mid[0], mid[1], 0]); return Math.abs(q[0] - o[0]) - (o[1] - q[1]); };
+      const rot = cands.sort((p, q) => up(p) - up(q))[0];
+      home.rotationOrbit = rot; refit();
+      const pts = cs.flatMap(c => c.polygon.map(([x, y]) => [x, y, 0]));
+      const f = fitBox(pts, box, state.fitZoom, state.fitZoom + 4, { ...state.view, rotationOrbit: rot });
+      state.moved = true; setView({ ...state.view, rotationOrbit: rot, ...f }, true);
+    },
+    // 退出聚焦：转回聚焦前的方向，装回全景
+    unframe() { if (this.rotBefore != null) { home.rotationOrbit = this.rotBefore; this.rotBefore = null; refit(); } this.reset(); },
     setInsets(v) { insets = { ...insets, ...v }; if (state.L) { refit(); if (!state.moved) this.reset(false); } },
     toggle(name, on) { state[name] = on; deckgl.setProps({ layers: layers() }); },
     // 绕盘心转 deg 度（正数逆时针），转完整盘重新装进画面

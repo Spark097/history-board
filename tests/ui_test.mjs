@@ -23,6 +23,7 @@ const server = createServer((q, s) => {
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const url = `http://127.0.0.1:${server.address().port}/`;
+const IMG_FOCUS_MIN = 85;   // 聚焦一国后阶段图短边至少这么多像素（电脑）
 const shots = root + 'out/shots/';
 mkdirSync(shots, { recursive: true });
 
@@ -129,8 +130,13 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
     }, [key, id]);
     ok(r.n > 0 && r.up && r.rest, `桌面：图例点了 ${key}=${id}，抬起的格子不对`);
     ok(await btn.getAttribute('aria-pressed') === 'true', `桌面：图例按钮 ${id} 没显示按下`);
-    if (key === 'region') await page.screenshot({ path: shots + 'desktop-legend.png' });
-    if (key === 'region') { const share = await page.evaluate(id => { const S = __board.layout.sectors, s = S.find(x => x.region === id), tot = S.reduce((t, x) => t + x.a1 - x.a0, 0); return (s.a1 - s.a0) / tot; }, id); ok(share >= 0.5 - 1e-6, `桌面：点图例里的国家后，它的扇形只占 ${(share * 100) | 0}%，没有展开`); }
+    if (key === 'region') {
+      // 点了国家：镜头推近、扇形转到上方，它的阶段图整幅显示出来、变大
+      await page.waitForTimeout(900); await page.waitForFunction(() => __board.baseReady, null, { timeout: 20000 }); await page.waitForTimeout(300);
+      await page.screenshot({ path: shots + 'desktop-legend.png' });
+      const sz = await page.evaluate(id => __board.frames.filter(f => f.id.startsWith('s_' + id + '_') || __board.layout.stageCells.find(c => c.id === f.id).region === id).map(f => { const P = q => __board.project([...q, 0]), a = P(f.tl), c = P(f.br); return { id: f.id, s: Math.min(c[0] - a[0], c[1] - a[1]), shown: f.shown }; }), id);
+      ok(sz.length && sz.every(x => x.shown && x.s >= IMG_FOCUS_MIN), `桌面：聚焦 ${id} 后阶段图太小：${sz.map(x => x.id + ' ' + (x.s | 0) + 'px').join('、')}`);
+    }
     await btn.click();
     await page.waitForTimeout(300);
     ok(await page.evaluate(() => __app.layout.cells.every(c => !c.event || __board.heightOf(c) < 0.5)), `桌面：再点图例 ${id} 没有取消高亮`);
