@@ -19,7 +19,7 @@
 - 没核对出处的事件 `verified: false`；`verified: true` 必须有出处。
 - 事件组 id 一律 `g_` 开头，时期 id 一律 `p_` 开头，问题 `q_`、著作 `w_`、跨国主题 `t_`，免得和类别 id 混。时期和事件一样有 `sources`、`verified`。
 - `events.json` 里除了 `events`，还有 `problems`（`q_` 开头，`from` 列出引出它的事件）和 `works`（著作，`w_` 开头，`answers` 列出它回应的问题），见 SPEC 第 17、19 节。问题线有起止（`to`）、困境 / 出路 / 后来怎样（`plight` / `paths` / `outcome`）。现在填了英、法、德、意，全部待核对。阶段（`s_` 开头）在 `pack.json` 的 `stages`，每张候选图要有来源、内容说明、年代；`python3 -I pipeline/review.py web/packs/c19 > REVIEW.md` 重新生成待选清单。目标和阶段见 `ROADMAP.md`。
-- 事件浮雕格子（试做）：`pack.json` 的 `reliefs` 列出事件和图，深度图由 `pipeline/depth_relief.py` 离线生成到 `relief/`（模型不进仓库），见 SPEC 第 21 节。
+- 事件插画（等距微缩场景，试做）：`pack.json` 的 `eventArt` 列出哪件事有图；`pipeline/gen_event_art.py` 按 `pipeline/event_art_<包>.json` 的提示词批量生成候选到 `review/art/`，用户挑了再 `--pick`。见 SPEC 第 21 节。API key 放 `.env`，不进仓库；预计费用超过 5 美元先问用户。
 - `art/*.svg` 由 `pipeline/draw_models.py` 生成，要改就改脚本再跑：`python3 -I pipeline/draw_models.py web/packs/c19/art`
 
 ## 零件

@@ -69,9 +69,6 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   const base = await page.evaluate(() => ({ cells: (__board.layout.stageCells || []).length, big: __board.frames.filter(f => f.shown).length, subjects: __board.subjects.length, models: __board.modelsOn() }));
   ok(base.cells > 0 && base.big >= 6 && base.subjects === base.big, `桌面：放得下图的格子 ${base.big} 个，算了主体的 ${base.subjects} 个`);
   // 圆点不压图像主体（主体框里一个圆点都没有）
-  // 浮雕格子都加载出来了（网格、贴图）
-  const rel = await page.evaluate(async () => { await __board.reliefReady; return { n: __board.reliefs.size, want: (__app.pack.reliefs || []).length }; });
-  ok(rel.n === rel.want, `桌面：浮雕格子只加载了 ${rel.n}/${rel.want} 块`);
   const dotOnSub = await page.evaluate(() => __board.dotPositions().filter(d => __board.onSubjectAt(d.x, d.y)).map(d => d.id));
   ok(dotOnSub.length === 0, `桌面：有圆点压在图像主体上：${dotOnSub.join('、')}`);
   // 圆点按问题着色：属于问题的是问题色，不属于的是灰色
@@ -309,6 +306,10 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   ok(await page.$$eval('.lab.rg', els => els.filter(e => e.style.display !== 'none').length) >= 1, '_test 包：没有显示区域名');
   await page.screenshot({ path: shots + 'test-pack.png' });
   const errs = filterFontErrors(logs);
+  // 有插画的事件：盘上画的是插画（正对镜头），不是圆点
+  const art = await page.evaluate(() => { const L = __board.deck.props.layers.find(l => l.id === 'event-art'); return { n: L ? L.props.data.length : -1, want: __board.eventArt.size, dots: __board.dotPositions().filter(d => __board.eventArt.has(d.id)).length }; });
+  ok(art.want === 1 && art.n === 1, `_test 包：插画层画了 ${art.n}/${art.want} 张`);
+  await page.screenshot({ path: 'out/shots/test-pack-art.png' });
   ok(!errs.length, '_test 包：控制台有错误：' + errs.join(' | '));
   await ctx.close();
 }

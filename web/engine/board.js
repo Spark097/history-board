@@ -27,7 +27,7 @@ export const lighten = c => c.map(v => Math.round(v + (255 - v) * 0.38));
 export const darken = c => c.map(v => Math.round(v * 0.78));
 
 export function createBoard({ parent, pack, packBase, onSelect, onView }) {
-  const { Deck, OrbitView, PolygonLayer, IconLayer, PathLayer, BitmapLayer, ScatterplotLayer, SimpleMeshLayer, LightingEffect, AmbientLight, DirectionalLight, LinearInterpolator } = window.deck;
+  const { Deck, OrbitView, PolygonLayer, IconLayer, PathLayer, BitmapLayer, ScatterplotLayer, LightingEffect, AmbientLight, DirectionalLight, LinearInterpolator } = window.deck;
 
   const colors = new Map(pack.regions.map(r => [r.id, darken(regionBase(r))]));
   const art = new Map(pack.kinds.map(k => [k.id, packBase + k.art]));
@@ -291,45 +291,13 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
   const ppu = () => { const k = zoomKey() + '|' + state.size.join('x'); if (k !== ppuKey && state.view) { try { const vp = view.makeViewport({ width: state.size[0], height: state.size[1], viewState: state.view }), a = vp.project([0, 0, 0]), b = vp.project([1, 0, 0]); ppuVal = Math.hypot(b[0] - a[0], b[1] - a[1]) || ppuVal; ppuKey = k; } catch { /* 还没有视口 */ } } return ppuVal; };
   const dotR = d => Math.max(1.8, Math.min(3.8, (d.nn ?? 99) * ppu() / 2 - 1.4));
   // 关键事件的圆章大一些（最大 9），密处也按邻居距离缩小；小到放不下图标（BADGE_MIN）就只是圆点
-  // ---------- 事件浮雕格子（试做）：level 0 事件的图片按深度挤出成一块小浮雕 ----------
-  // 深度图离线算好（pipeline/depth_relief.py），网页只读 relief/<id>.webp 和 relief/<id>_d.png。
-  // 顶面是按深度顶起来的网格，四边垂下去成一块方砖；明暗按深度算的法线、斜光烘进贴图，正俯视也看得出高低。
-  const RELIEF_H = 0.18, RELIEF_BASE = 0.07, LIGHT = (() => { const v = [-0.55, 0.6, 0.58], n = Math.hypot(...v); return v.map(x => x / n); })();
-  const reliefs = new Map();   // 事件 id → { mesh, texture, w, h }
-  async function loadRelief(r) {
-    const [im, dm] = await Promise.all([loadImg(packBase + 'relief/' + r.event + '.webp'), loadImg(packBase + 'relief/' + r.event + '_d.png')]);
-    if (!im || !dm) return;
-    const gw = dm.naturalWidth, gh = dm.naturalHeight, c = document.createElement('canvas'); c.width = gw; c.height = gh;
-    const g = c.getContext('2d'); g.drawImage(dm, 0, 0); const px = g.getImageData(0, 0, gw, gh).data;
-    const asp = im.naturalWidth / im.naturalHeight, w = asp >= 1 ? 1 : asp, h = asp >= 1 ? 1 / asp : 1;
-    const H = (i, j) => px[(Math.min(gh - 1, Math.max(0, j)) * gw + Math.min(gw - 1, Math.max(0, i))) * 4] / 255;
-    const P = (i, j) => [(i / (gw - 1) - 0.5) * w, (0.5 - j / (gh - 1)) * h, RELIEF_BASE + H(i, j) * RELIEF_H];
-    const N = (i, j) => { const dx = (H(i + 1, j) - H(i - 1, j)) * RELIEF_H / (2 * w / (gw - 1)), dy = (H(i, j - 1) - H(i, j + 1)) * RELIEF_H / (2 * h / (gh - 1)), n = Math.hypot(dx, dy, 1); return [-dx / n, -dy / n, 1 / n]; };
-    // 烘进贴图的明暗：原图 × (环境 + 斜光·法线)
-    // 贴图四周留一圈深木色：砖的四个侧面取这个颜色，不拉伸图的边
-    const PAD = 6, tc = document.createElement('canvas'); tc.width = im.naturalWidth + 2 * PAD; tc.height = im.naturalHeight + 2 * PAD;
-    const tg = tc.getContext('2d'); tg.fillStyle = 'rgb(58,46,36)'; tg.fillRect(0, 0, tc.width, tc.height); tg.drawImage(im, PAD, PAD);
-    const U = u => (PAD + u * im.naturalWidth) / tc.width, Vv = v => (PAD + v * im.naturalHeight) / tc.height, SIDE = [1 / tc.width, 1 / tc.height];
-    const shade = document.createElement('canvas'); shade.width = gw; shade.height = gh; const sg = shade.getContext('2d'), sd = sg.createImageData(gw, gh);
-    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const n = N(i, j), l = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]), v = Math.min(255, Math.round((0.35 + 0.85 * l) * 200)), k = (j * gw + i) * 4; sd.data[k] = sd.data[k + 1] = sd.data[k + 2] = v; sd.data[k + 3] = 255; }
-    sg.putImageData(sd, 0, 0);
-    tg.globalCompositeOperation = 'multiply'; tg.imageSmoothingEnabled = true; tg.drawImage(shade, PAD, PAD, im.naturalWidth, im.naturalHeight);
-    tg.globalCompositeOperation = 'source-over';
-    // 网格：顶面 (gw-1)×(gh-1) 个方块，每块两个三角形；四边各一圈裙边垂到 0
-    const pos = [], nor = [], uv = [];
-    const put = (p, n, u, v) => { pos.push(...p); nor.push(...n); uv.push(u, v); };
-    const V = (i, j) => put(P(i, j), N(i, j), U(i / (gw - 1)), Vv(j / (gh - 1)));
-    for (let j = 0; j < gh - 1; j++) for (let i = 0; i < gw - 1; i++) { V(i, j); V(i, j + 1); V(i + 1, j + 1); V(i, j); V(i + 1, j + 1); V(i + 1, j); }
-    const skirt = (pts, n) => { for (let k = 0; k < pts.length - 1; k++) { const [a, b] = [pts[k], pts[k + 1]], pa = P(...a), pb = P(...b), ua = SIDE, ub = SIDE;
-      const a0 = [pa[0], pa[1], 0], b0 = [pb[0], pb[1], 0]; put(pa, n, ...ua); put(a0, n, ...ua); put(b0, n, ...ub); put(pa, n, ...ua); put(b0, n, ...ub); put(pb, n, ...ub); } };
-    const row = j => [...Array(gw).keys()].map(i => [i, j]), col = i => [...Array(gh).keys()].map(j => [i, j]);
-    skirt(row(0), [0, 1, 0]); skirt(row(gh - 1).reverse(), [0, -1, 0]); skirt(col(0).reverse(), [-1, 0, 0]); skirt(col(gw - 1), [1, 0, 0]);
-    reliefs.set(r.event, { w, h, texture: tc, mesh: { positions: { value: new Float32Array(pos), size: 3 }, normals: { value: new Float32Array(nor), size: 3 }, texCoords: { value: new Float32Array(uv), size: 2 } } });
-  }
-  const reliefReady = Promise.all((pack.reliefs || []).map(loadRelief)).then(() => { if (state.L) deckgl.setProps({ layers: layers() }); });
-  // 浮雕在盘上的边长（世界单位）：至少和圆章一样大，放大后跟着盘面一起变大
-  const RELIEF_YAW = -1;   // 盘面转了，浮雕反着转回来，图始终正立
-  const reliefSize = d => (modelsOn() ? 46 : badgeR(d) * 2.6) / ppu();   // 放大看模型时和模型一样大（约 46px），全景和圆章一样大
+  // ---------- 事件插画（透明底的等距微缩场景，始终正对镜头）：pack.eventArt 列出哪件事有图 ----------
+  // 立体感画在图里，盘面正俯视也不要紧；没有插画的事件照旧用圆章 / 模型。插画是示意图，不是史料。
+  const eventArt = new Map((pack.eventArt || []).map(a => [a.event, { ...a, url: packBase + a.file }]));
+  const ART_SMALL = 2.8, ART_BIG = 76;   // 全景：圆章的 2.8 倍（约 20px）；推近：76px 高
+  // 推近：不超过格子宽（也不超过 76px），方块的中心（约图高 62% 处，顶面和侧面的交界）落在格心，不悬到别的年份上
+  const artPx = d => (modelsOn() ? Math.min(ART_BIG, cellPx() * 0.95) : Math.max(14, badgeR(d) * ART_SMALL));
+  const artIcon = (a, up) => ({ url: a.url, id: 'art|' + a.event + (up ? '|u' : ''), width: a.w, height: a.h, anchorY: up ? a.h * 0.62 : a.h / 2 });
   const BADGE_MIN = 5;
   const badgeR = d => Math.max(1.8, Math.min(8, (d.nnKey ?? 12) * ppu() / 2.9 - 1));   // 屏幕上按方框算不相叠，斜着挨的也算
   const pieceR = d => (d.key0 ? badgeR(d) : dotR(d));
@@ -422,30 +390,27 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
         getPath: d => d.map(([x, y]) => [x, y, 0.05]), getColor: [255, 212, 121, 255], getWidth: 4, widthUnits: 'pixels', parameters: { depthTest: false } }),   // 金色细圈（红色留给旗子）
       new PathLayer({ id: 'decades', data: data.decades, visible: state.ticks, getPath: d => d.path, getColor: [...LINE, 160], getWidth: 1.5, widthUnits: 'pixels' }),
       // 全景的小圆点：区域色，白边；亮着的大一点，褪掉的淡一点
-      new ScatterplotLayer({ id: 'dots', data: visibleDots().filter(d => !reliefs.has(d.cell.event.id)), visible: !modelsOn(), pickable: true, radiusUnits: 'pixels', stroked: true, lineWidthUnits: 'pixels',
+      new ScatterplotLayer({ id: 'dots', data: visibleDots().filter(d => !eventArt.has(d.cell.event.id)), visible: !modelsOn(), pickable: true, radiusUnits: 'pixels', stroked: true, lineWidthUnits: 'pixels',
         getPosition: d => [d.x, d.y, 0.09], getRadius: d => pieceR(d) + (state.sel && lit(d.cell) ? 1.2 : 0), getLineWidth: d => (state.sel && lit(d.cell) ? 1.6 : 1.2),
         getFillColor: d => [...eventColor(d.cell.event), !state.sel || lit(d.cell) ? 255 : 90], getLineColor: d => [255, 255, 255, !state.sel || lit(d.cell) ? 240 : 70],
         updateTriggers: { getPosition: base.seq, getRadius: [trig, zoomKey(), base.seq], getFillColor: [trig, probColor.size], getLineColor: trig, getLineWidth: trig }, parameters: { depthTest: false } }),
-      // 浮雕格子（试做的几件 level 0 事件）：代替圆章
-      ...[...reliefs].map(([id, rl]) => new SimpleMeshLayer({ id: 'relief-' + id, data: visibleDots().filter(d => d.cell.event.id === id), mesh: rl.mesh, texture: rl.texture, pickable: false,
-        getPosition: d => (modelsOn() ? [d.cell.x, d.cell.y, H_ROAD] : [d.x, d.y, 0.12]), getScale: d => { const k = reliefSize(d); return [k, k, k]; }, getOrientation: [0, RELIEF_YAW * (state.view ? state.view.rotationOrbit : 0), 0], getColor: [255, 255, 255],
-        material: { ambient: 0.75, diffuse: 0.35, shininess: 8, specularColor: [20, 20, 20] }, updateTriggers: { getPosition: [base.seq, modelsOn()], getScale: [zoomKey(), base.seq, modelsOn()], getOrientation: state.view && state.view.rotationOrbit } })),
-      // 浮雕本身不参与拾取（网格拾取会把整盘的点选打乱）：在它下面放一块看不见的圆，点浮雕就是点这件事
-      new ScatterplotLayer({ id: 'relief-hit', data: visibleDots().filter(d => reliefs.has(d.cell.event.id)), pickable: true, radiusUnits: 'common',
-        getPosition: d => (modelsOn() ? [d.cell.x, d.cell.y, H_ROAD] : [d.x, d.y, 0.12]), getRadius: d => reliefSize(d) * 0.55, getFillColor: [0, 0, 0, 1],
-        updateTriggers: { getPosition: [base.seq, modelsOn()], getRadius: [zoomKey(), base.seq, modelsOn()] }, parameters: { depthTest: false } }),
+      // 事件插画：代替圆章（全景）和模型（推近），高 = 图高
+      new IconLayer({ id: 'event-art', data: (modelsOn() ? shown(data.icons || [], d => d.cell) : visibleDots()).filter(d => eventArt.has(d.cell.event.id)), pickable: true, billboard: true, sizeUnits: 'pixels',
+        parameters: { depthCompare: 'always' }, getPosition: d => (modelsOn() ? [d.cell.x, d.cell.y, heightOf(d.cell) + 0.02] : [d.x, d.y, 0.12]),
+        getIcon: d => artIcon(eventArt.get(d.cell.event.id), modelsOn()), getSize: artPx, getColor: d => [255, 255, 255, !state.sel || lit(d.cell) ? 255 : 80],
+        updateTriggers: { getPosition: [base.seq, modelsOn(), trig], getIcon: modelsOn(), getSize: [zoomKey(), base.seq, modelsOn()], getColor: trig } }),
       // 关键事件（level 0）：圆章，问题色的底上画类别图标
-      new IconLayer({ id: 'badges', data: visibleDots().filter(d => d.key0 && badgeR(d) >= BADGE_MIN && !reliefs.has(d.cell.event.id)), visible: !modelsOn(), pickable: true, billboard: true, sizeUnits: 'pixels',
+      new IconLayer({ id: 'badges', data: visibleDots().filter(d => d.key0 && badgeR(d) >= BADGE_MIN && !eventArt.has(d.cell.event.id)), visible: !modelsOn(), pickable: true, billboard: true, sizeUnits: 'pixels',
         parameters: { depthTest: false }, getPosition: d => [d.x, d.y, 0.1], getIcon: d => ({ url: art.get(d.cell.event.kind), id: 'b|' + d.cell.event.kind, width: 256, height: 256, anchorY: 150 }),
         getSize: d => pieceR(d) * 2.3, getColor: d => [255, 255, 255, !state.sel || lit(d.cell) ? 255 : 70], updateTriggers: { getPosition: base.seq, getSize: [zoomKey(), base.seq], getColor: trig } }),
       new IconLayer({
-        id: 'models-dim', data: dimmed(data.icons || [], d => d.cell), visible: modelsOn(), pickable: true, billboard: true, sizeUnits: 'pixels',
+        id: 'models-dim', data: dimmed(data.icons || [], d => d.cell).filter(d => !eventArt.has(d.cell.event.id)), visible: modelsOn(), pickable: true, billboard: true, sizeUnits: 'pixels',
         parameters: { depthCompare: 'always' },
         getPosition: d => [d.cell.x, d.cell.y, H_ROAD], getIcon: d => ({ url: d.url, id: d.key, width: 256, height: 256, anchorY: 236 }),
         getSize: sizePx, getColor: [235, 230, 220, DIM_PIECE], updateTriggers: { getIcon: tinted.size, getSize: zoomKey() },   // 略压暗一点，红旗褪成灰粉，不抢眼
       }),
       new IconLayer({
-        id: 'models', data: shown(data.icons, d => d.cell).filter(d => !reliefs.has(d.cell.event.id)), visible: modelsOn(), pickable: true, billboard: true, sizeUnits: 'pixels',
+        id: 'models', data: shown(data.icons, d => d.cell).filter(d => !eventArt.has(d.cell.event.id)), visible: modelsOn(), pickable: true, billboard: true, sizeUnits: 'pixels',
         parameters: { depthCompare: 'always' },  // 贴图底部会伸进格子顶面，不做深度遮挡，免得被切掉一截
         getPosition: d => [d.cell.x, d.cell.y, heightOf(d.cell) + 0.02],
         getIcon: d => ({ url: d.url, id: d.key, width: 256, height: 256, anchorY: 236 }),
@@ -608,7 +573,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     // 屏幕上的矩形整个落在哪一格里（注脚要写在自己格子里）
     inStage(a, c) { for (const [px, py] of [[a[0], a[1]], [a[2], a[1]], [a[0], a[3]], [a[2], a[3]]]) { const [x, y] = this.unproject([px, py]); if (!inPoly(x, y, c.polygon)) return false; } return true; },
     stageAt(px, py) { const [x, y] = this.unproject([px, py]); return stageAt(x, y); },
-    reliefs, reliefReady,   // 浮雕格子（给预览页和测试用）
+    eventArt,   // 事件插画（给测试用）
     problemColor: id => probColor.get(id) || null, themeColor: id => themeColor.get(id) || null, dotPositions: () => visibleDots().map(d => ({ id: d.cell.event.id, x: d.x, y: d.y, r: pieceR(d), key0: d.key0, color: eventColor(d.cell.event) })),
     stageText, get subjects() { return base.subjects; }, get frames() { return base.frames; }, inCellOf: (id, p) => { const c = (state.L.stageCells || []).find(c => c.id === id); return !!c && inCell(c, p[0] * 0.999, p[1] * 0.999) || !!c && inCell(c, ...p); }, onSubjectAt: (x, y) => !!subjectAt(x, y), get baseReady() { return !hasBase() || (!!base.canvas && !base.busy); },
     modelsOn, heightOf, lit, zoomedIn, cellPx, get view() { return state.view; }, get layout() { return state.L; }, get selection() { return state.sel; },

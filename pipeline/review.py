@@ -43,21 +43,29 @@ def main(d):
     for e in sorted(key, key=lambda e: (e['region'], e['year'])):
         out.append(f"- [x] {e['year']}　{regions[e['region']]['short']}　{e['title']}")
     out.append('')
-    # 浮雕格子（试做）
-    rel = pack.get('reliefs', [])
-    if rel:
-        out += ['## 三、事件浮雕格子（试做 %d 块）' % len(rel), '',
-                '做法：Depth Anything V2 small 离线估深度图（`pipeline/depth_relief.py`），网页按深度把图顶成浮雕、四边垂成一块砖，'
-                '明暗按深度算的法线和斜光烘进贴图。只给 level 0 事件用，其余仍是圆点。',
-                '上排是正俯视（盘面的实际视角），下排是斜看（看得出挤出的高度）：',
-                '', '<img src="review/relief/sheet.png" width="100%">', '',
-                '盘上的样子（聚焦法国，放大到模型那一级；左边两块是七月革命和攻占巴士底狱）：',
-                '', '<img src="review/relief/board-fr.png" width="100%">', '']
-        for r in rel:
-            e = evs.get(r['event'], {})
-            out += [f"- [ ] {e.get('year', '')}　{e.get('title', r['event'])}　←　{r['title']}（{r['medium']}）",
-                    f"  <br>来源：{r.get('source', '')}" + (f"；{r['note']}" if r.get('note') else ''), '']
-        out += ['要你判断：正俯视时立体感够不够（凸起靠明暗表现，高低本身看不出）；油画、版画的深度估得对不对；要不要推广到全部 level 0 事件。', '']
+    # 事件插画（等距微缩场景）：提示词、参考图、候选图
+    ap = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"event_art_{pack['id']}.json")
+    if os.path.exists(ap):
+        cfg = json.load(open(ap, encoding='utf-8'))
+        picked = {a['event'] for a in pack.get('eventArt', [])}
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        out += ['## 三、事件插画（等距微缩场景，试做 %d 件）' % len(cfg['events']), '',
+                '插画是**示意图，不是史料**：服装、旗帜、建筑可能画错，卡片里的文字仍以史料为准。',
+                f"生成：Replicate 上的 `{cfg['model']}`，加 LoRA `{cfg['lora']}`（触发词 \"Isometric 3D\"）；"
+                f"每件 3 张候选，第 1、2 张只用提示词，第 3 张拿参考图图生图。预计每张 {cfg['price_usd']} 美元。",
+                '选定：`python3 -I pipeline/gen_event_art.py web/packs/c19 --pick e009=2`。'
+                '你在 ChatGPT 里自己生成的图：`--cutout 图.png e009` 去白底后当候选 1。', '',
+                '许可摘要（未必还成立，公开前再看一遍原文）：',
+                '- 基础模型 FLUX.1 [dev]：本身是非商用许可；通过 Replicate 调用时，该页面标明可商用（Replicate 与 BFL 有授权）。',
+                '- LoRA strangerzonehf/Flux-Isometric-3D-LoRA：CreativeML OpenRAIL-M，允许使用和分发生成图，但不得用于许可里列出的有害用途。',
+                '- 参考图都是维基共享资源上的公有领域图。', '',
+                '提示词模板（只换 `{scene}`）：', '', '```', cfg['template'], '```', '']
+        for e in cfg['events']:
+            ev = evs.get(e['event'], {})
+            out += [f"### {'☑' if e['event'] in picked else '☐'} {ev.get('year', '')}　{ev.get('title', e['event'])}", '',
+                    f"scene：{e['scene']}", '', f"参考图：{e['ref_title']}　{e['ref_source']}", '']
+            cands = [n for n in range(1, 4) if os.path.exists(os.path.join(root, 'review', 'art', f"{e['event']}_{n}.webp"))]
+            out += [' '.join(f'<img src="review/art/{e["event"]}_{n}.webp" width="30%" alt="候选 {n}">' for n in cands) if cands else '（还没生成候选图）', '']
     # 内容阶段：1885–1914 的问题草稿（勾选后才写进数据）
     dp = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'drafts_c19.json')
     if os.path.exists(dp):
