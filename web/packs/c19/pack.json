@@ -321,11 +321,23 @@
  "themes": [
   {
    "id": "t_labor",
-   "name": "工人问题"
+   "name": "工人与生计"
   },
   {
    "id": "t_nation",
    "name": "民族与统一"
+  },
+  {
+   "id": "t_power",
+   "name": "权力归谁、谁能投票"
+  },
+  {
+   "id": "t_liberty",
+   "name": "自由与言论"
+  },
+  {
+   "id": "t_faith",
+   "name": "信仰与科学"
   }
  ],
  "regionHistory": [
@@ -414,7 +426,8 @@
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "short": "对法"
   },
   {
    "id": "s_uk_2",
@@ -465,7 +478,8 @@
    ],
    "sources": [],
    "verified": false,
-   "note": "原来的彼得卢版画、宪章派集会照片人太多、认不出，换成这两张。"
+   "note": "原来的彼得卢版画、宪章派集会照片人太多、认不出，换成这两张。",
+   "short": "改革"
   },
   {
    "id": "s_uk_3",
@@ -515,7 +529,8 @@
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "short": "繁荣"
   },
   {
    "id": "s_uk_4",
@@ -566,7 +581,8 @@
    ],
    "sources": [],
    "verified": false,
-   "note": "原来的赫科默《罢工》（托腮的人）认不出是什么事，删了。"
+   "note": "原来的赫科默《罢工》（托腮的人）认不出是什么事，删了。",
+   "short": "工会"
   },
   {
    "id": "s_fr_1",
@@ -617,7 +633,7 @@
    ],
    "sources": [],
    "verified": false,
-   "note": "这一格太窄，盘上不铺图，画成区域色＋这一段最多的那类事的图标；图留着备用。"
+   "short": "革命"
   },
   {
    "id": "s_fr_2",
@@ -669,7 +685,7 @@
    ],
    "sources": [],
    "verified": false,
-   "note": "这一格太窄，盘上不铺图，画成区域色＋这一段最多的那类事的图标；图留着备用。"
+   "short": "拿破仑"
   },
   {
    "id": "s_fr_3",
@@ -719,7 +735,8 @@
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "short": "复辟"
   },
   {
    "id": "s_fr_4",
@@ -769,7 +786,8 @@
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "short": "二月"
   },
   {
    "id": "s_fr_5",
@@ -819,7 +837,8 @@
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "short": "公社"
   },
   {
    "id": "s_de_1",
@@ -869,7 +888,8 @@
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "short": "解放"
   },
   {
    "id": "s_de_2",
@@ -920,7 +940,8 @@
    ],
    "sources": [],
    "verified": false,
-   "note": "A、B 是同一幅汉巴赫节版画的两个版本；原想用许布纳的《西里西亚织工》，没找到公共领域的文件。"
+   "note": "A、B 是同一幅汉巴赫节版画的两个版本；原想用许布纳的《西里西亚织工》，没找到公共领域的文件。",
+   "short": "复辟"
   },
   {
    "id": "s_de_3",
@@ -970,7 +991,8 @@
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "short": "三月"
   },
   {
    "id": "s_de_4",
@@ -1020,7 +1042,8 @@
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "short": "帝国"
   },
   {
    "id": "s_it_1",
@@ -1072,7 +1095,8 @@
    ],
    "sources": [],
    "verified": false,
-   "note": "A 基本是单人像（波拿巴一人），按\"优先选场景\"改用 B。"
+   "note": "A 基本是单人像（波拿巴一人），按\"优先选场景\"改用 B。",
+   "short": "拿破仑"
   },
   {
    "id": "s_it_2",
@@ -1122,7 +1146,8 @@
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "short": "复兴"
   },
   {
    "id": "s_it_3",
@@ -1172,7 +1197,8 @@
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "short": "统一后"
   },
   {
    "id": "s_at_1",
@@ -1223,7 +1249,8 @@
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "short": "梅特涅"
   },
   {
    "id": "s_at_2",
@@ -1273,7 +1300,8 @@
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "short": "二元"
   },
   {
    "id": "s_pl_1",
@@ -1323,7 +1351,8 @@
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "short": "瓜分"
   },
   {
    "id": "s_pl_2",
@@ -1373,7 +1402,8 @@
     }
    ],
    "sources": [],
-   "verified": false
+   "verified": false,
+   "short": "解放"
   },
   {
    "id": "s_bk_1",
@@ -1424,7 +1454,7 @@
    ],
    "sources": [],
    "verified": false,
-   "note": "这一格太窄，盘上不铺图，画成区域色＋这一段最多的那类事的图标；图留着备用。"
+   "short": "希腊"
   },
   {
    "id": "s_bk_2",
@@ -1475,7 +1505,8 @@
    ],
    "sources": [],
    "verified": false,
-   "note": "两张都是满画面的战场，主体不够单一；没找到更好的公共领域图（想过马科夫斯基《保加利亚的殉难者》，维基共享资源上没找到文件）。"
+   "note": "两张都是满画面的战场，主体不够单一；没找到更好的公共领域图（想过马科夫斯基《保加利亚的殉难者》，维基共享资源上没找到文件）。",
+   "short": "独立"
   },
   {
    "id": "s_ib_1",
@@ -1526,7 +1557,7 @@
    ],
    "sources": [],
    "verified": false,
-   "note": "这一格太窄，盘上不铺图，画成区域色＋这一段最多的那类事的图标；图留着备用。"
+   "short": "半岛"
   },
   {
    "id": "s_ib_2",
@@ -1558,7 +1589,8 @@
    ],
    "sources": [],
    "verified": false,
-   "note": "原来的 A（处决托里霍斯）画的是 1831 年的事，不在本阶段，删了；现在只剩一张候选。 这一格太窄，盘上不铺图，画成区域色＋这一段最多的那类事的图标；图留着备用。"
+   "note": "原来的 A（处决托里霍斯）画的是 1831 年的事，不在本阶段，删了；现在只剩一张候选。",
+   "short": "卡洛斯"
   },
   {
    "id": "s_low_1",
@@ -1609,7 +1641,7 @@
    ],
    "sources": [],
    "verified": false,
-   "note": "这一格太窄，盘上不铺图，画成区域色＋这一段最多的那类事的图标；图留着备用。"
+   "short": "法治"
   },
   {
    "id": "s_low_2",
@@ -1660,7 +1692,7 @@
    ],
    "sources": [],
    "verified": false,
-   "note": "这一格太窄，盘上不铺图，画成区域色＋这一段最多的那类事的图标；图留着备用。"
+   "short": "比独"
   },
   {
    "id": "s_ch_1",
@@ -1711,7 +1743,7 @@
    ],
    "sources": [],
    "verified": false,
-   "note": "这一格太窄，盘上不铺图，画成区域色＋这一段最多的那类事的图标；图留着备用。"
+   "short": "联邦"
   }
  ]
 }
