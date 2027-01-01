@@ -80,6 +80,8 @@
   /* 右侧：事件卡 */
   #side { position:fixed; z-index:4; top:12px; right:12px; bottom:12px; width:330px; overflow:auto; background:var(--panel);
     border:1px solid var(--line); border-radius:8px; padding:12px 16px; }
+  #side.flip { right:auto; left:12px; }
+  @media (hover: none) { body.has-side .deck-tip { display:none !important; } }   /* 触屏：点选后卡片里已有标题，不再留提示框压着标签 */   /* 卡片盖住选中的棋子时换到左边 */
   #side h2 { font-size:17px; margin:0 26px 2px 0; }
   #side h3 { font-size:13px; color:var(--dim); font-weight:600; margin:14px 0 4px; padding-top:10px; border-top:1px solid var(--line); }
   #side p { margin:6px 0; } #side .meta, #side .src { color:var(--dim); font-size:12px; }
@@ -113,6 +115,7 @@
     #legend, #era { display:none; }
     #left { top:6px; left:6px; right:6px; width:auto; bottom:auto; }
     #side { top:auto; left:0; right:0; bottom:0; width:auto; max-height:46vh; border-radius:12px 12px 0 0; padding:12px 14px calc(12px + env(safe-area-inset-bottom)); }
+    #side.flip { top:0; bottom:auto; left:0; right:0; border-radius:0 0 12px 12px; padding-top:calc(12px + env(safe-area-inset-top)); }
     .lab.rg, .lab.yr { font-size:11px; } .lab.pd { font-size:12px; }
   }
 </style>
