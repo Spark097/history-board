@@ -350,11 +350,11 @@
 
 补充（2027-01-01，用户要求）：盘面的旋转角只由 ↺↻ 按钮改；拖动、Shift+拖动、双指、点扇区、点棋子都不转。点扇区只平移和缩放。推近状态下点棋子镜头不动，只开卡片、亮同组；卡片上"在盘上显示整组（N 件）"按钮点了才拉远。镜头回到全景附近（比全景推近不到 0.5 级）时，推近才写的事件标签自动隐藏。代价：横放的扇区推近后图放不到原先那么大（英国阶段图短边约 46–96px）。
 
-## 21. 事件插画（等距微缩场景，2027-01-01 起；原先试做的深度浮雕撤掉了，在 git 历史里）
+## 21. 事件立体棋子（等距微缩场景，2027-01-01 起；原先试做的深度浮雕、AI 出图都撤掉了，在 git 历史里）
 
-1. 关键事件的棋子换成一张透明底插画：一块切开的小方块，上面是这件事的微缩场景。立体感画在图里，图始终正对镜头，盘面正俯视也不要紧，不需要 3D 模型。
-2. `pack.json` 的 `eventArt` 列出哪件事有图：`{event, file: "art/events/<id>.webp", w, h, model, lora, ref, note, verified}`。没有插画的事件照旧用圆章 / 模型。全景时插画约为圆章的 2.8 倍，推近后不超过格子宽（最多 76px），方块中心对准格心。
-3. 生成：`pipeline/gen_event_art.py`，提示词在 `pipeline/event_art_<包>.json`（模板固定，只换 scene；英文）。调用 Replicate 的 flux-dev-lora 加等距微缩场景 LoRA；每件 3 张候选（第 3 张用参考的公有领域图图生图），去白底、裁边、缩到 384px、存 webp，放 `review/art/`（不上线）。用户在 REVIEW.md 里挑，`--pick` 拷到 `art/events/` 并写进 `eventArt`。
-4. 预计费用超过 5 美元就停下来问用户。API key 用环境变量 `REPLICATE_API_TOKEN` / 仓库根目录的 `.env`（不进 git），或云端会话的网络密钥。
-5. 插画是示意图，不是史料（GOALS）；`verified` 只有用户能改。
+1. 关键事件的棋子换成一张透明底的立体棋子图：一块带土层剖面的小底座，上面是这件事的微缩场景。立体感画在图里，图始终正对镜头，盘面正俯视也不要紧。
+2. `pack.json` 的 `eventArt` 列出哪件事有图：`{event, file: "art/events/<id>.webp", w, h, anchor, scene, ref, note, verified}`；`anchor` 是台面正中在图里的高度比例，落在格心。没有棋子图的事件照旧用圆章 / 模型。全景时约为圆章的 2.8 倍，推近后比同格的模型大三成（最多 76px）。
+3. 出图：`pipeline/diorama/` 全部用代码搭建（three.js，描边卡通渲染，人物骨架和穿模检查来自 diorama 技能，MIT），不下载外部模型。每件一个场景 `scenes/<事件>.js`；所有棋子同一个底座、相机（正交，方位 38°、仰角 30°）、光照、调色板、裁切框。`node render.mjs` 渲染、做穿模检查（人和人、人和道具；接触要逐条声明），输出 384px 宽的 webp 到 `review/art/`（不上线）。清单和核对用的图在 `pipeline/event_art_<包>.json`。
+4. 用户在 REVIEW.md 里看过、选定后，`python3 -I pipeline/gen_event_art.py <包> --pick <事件…>` 拷到 `art/events/` 并写进 `eventArt`；`--drop` 撤下。
+5. 棋子图是示意图，不是史料（GOALS）；`verified` 只有用户能改。
 

@@ -497,62 +497,64 @@ GOALS 说全景只突出关键事件（level 0）。我先按一条规则挑：*
 - [x] 1871　英　工会法
 - [x] 1884　英　第三次议会改革法
 
-## 三、事件插画（等距微缩场景，试做 5 件）
+## 三、事件立体棋子（试做 5 件，还没上线）
 
-插画是**示意图，不是史料**：服装、旗帜、建筑可能画错，卡片里的文字仍以史料为准。
-生成：Replicate 上的 `black-forest-labs/flux-dev-lora`，加 LoRA `huggingface.co/strangerzonehf/Flux-Isometric-3D-LoRA`（触发词 "Isometric 3D"）；每件 3 张候选，第 1、2 张只用提示词，第 3 张拿参考图图生图。预计每张 0.032 美元。
-选定：`python3 -I pipeline/gen_event_art.py web/packs/c19 --pick e009=2`。你在 ChatGPT 里自己生成的图：`--cutout 图.png e009` 去白底后当候选 1。
+全部用代码搭建（`pipeline/diorama/`，基于你给的街垒样品和 diorama 技能的人物骨架、描边卡通渲染），不下载外部模型。所有棋子用同一个底座（土层剖面）、同一个相机（方位 38°、仰角 30°、正交）、同一套光照和调色板；背景建筑压低贴后边，主角放大放中间。
+棋子是**示意图，不是史料**：请顺便核对下面每件的细节。
 
-许可摘要（未必还成立，公开前再看一遍原文）：
-- 基础模型 FLUX.1 [dev]：本身是非商用许可；通过 Replicate 调用时，该页面标明可商用（Replicate 与 BFL 有授权）。
-- LoRA strangerzonehf/Flux-Isometric-3D-LoRA：CreativeML OpenRAIL-M，允许使用和分发生成图，但不得用于许可里列出的有害用途。
-- 参考图都是维基共享资源上的公有领域图。
+每件左边是棋子原图（384px 宽），右边是缩到 120px 宽的样子。穿模检查按 diorama 技能的 action-clearance：每个人的躯干、头、上臂、前臂、大腿、小腿做成胶囊体，和别人、和道具两两检查；相邻关节、手握道具、脚踩台子这些接触逐条声明、限定深度；站着的人还查脚底是否贴地。
 
-提示词模板（只换 `{scene}`）：
-
-```
-Isometric 3D miniature diorama on a square cutaway block, 30 degree isometric view, showing {scene}. The block's side faces show a cross-section of soil and cobblestones. Clean ink outlines, flat soft pastel colours, ligne-claire comic style, bright airy light, lots of empty space around, plain pure white background, no text, no letters, no border.
-```
+重新出图：`cd pipeline/diorama && npm i && node render.mjs`。你勾选后：`python3 -I pipeline/gen_event_art.py web/packs/c19 --pick e009 …` 接进盘面。
 
 ### ☐ 1789　法国大革命
 
-scene：the storming of the Bastille, Paris, July 1789: a grey medieval fortress with round towers and a lowered drawbridge, grey smoke rising, a crowd of townspeople in tricorn hats and short jackets with muskets and pikes, a small cannon
+搭了什么：灰色要塞（两座圆塔夹一段带城垛的城墙，吊桥放下）冒着烟；前面戴三角帽的市民举长矛、端枪、挥手，一门小炮。1789 年 7 月还没有三色旗，不插旗。
 
-参考图：攻占巴士底狱（乌埃尔，1789，水彩）　https://commons.wikimedia.org/wiki/File%3APrise_de_la_Bastille.jpg
+核对用的图：攻占巴士底狱（乌埃尔，1789，水彩）　https://commons.wikimedia.org/wiki/File%3APrise_de_la_Bastille.jpg
 
-（还没生成候选图）
+穿模检查：37 个代理，通过
+
+<img src="review/art/e059_1.webp" width="300"> <img src="review/art/e059_1.webp" width="120">
 
 ### ☐ 1819　彼得卢屠杀
 
-scene：the Peterloo meeting at St Peter's Field, Manchester, August 1819: a large peaceful crowd of cotton workers, women in white dresses, plain banners on poles, a speakers' wooden cart used as hustings, mounted yeomanry cavalry with raised sabres riding into the crowd, brick cotton mills with chimneys behind
+搭了什么：讲台大车上戴白色高帽的演说者（亨特）张开双臂；女人穿白裙、戴软帽，男人戴便帽；一名义勇骑兵骑马举刀冲来，最近的人转身举手挡；后面矮砖厂和烟囱；素色横幅（不写字）。
 
-参考图：彼得卢屠杀（理查德·卡莱尔出版，1819，手工上色蚀刻）　https://commons.wikimedia.org/wiki/File:Peterloo_Massacre.png
+核对用的图：彼得卢屠杀（理查德·卡莱尔出版，1819，手工上色蚀刻）　https://commons.wikimedia.org/wiki/File:Peterloo_Massacre.png
 
-（还没生成候选图）
+穿模检查：73 个代理，通过
+
+<img src="review/art/e009_1.webp" width="300"> <img src="review/art/e009_1.webp" width="120">
 
 ### ☐ 1830　法国七月革命
 
-scene：the July Revolution in Paris, 1830: a barricade of paving stones, overturned carts and furniture across a narrow street, insurgents in workers' smocks and top hats with muskets, a blue-white-red tricolour flag on top, tall cream-coloured Parisian houses with shutters
+搭了什么：石块街垒（翻倒的车、桶），顶上插蓝白红三色旗；穿罩衫的工人站在街垒上举刀，戴高帽的市民端枪，一个少年举手呼喊；后面两层的矮楼。
 
-参考图：自由引导人民（德拉克洛瓦，1830，油画）　https://commons.wikimedia.org/wiki/File:Eug%C3%A8ne_Delacroix_-_Le_28_Juillet._La_Libert%C3%A9_guidant_le_peuple.jpg
+核对用的图：自由引导人民（德拉克洛瓦，1830，油画）　https://commons.wikimedia.org/wiki/File:Eug%C3%A8ne_Delacroix_-_Le_28_Juillet._La_Libert%C3%A9_guidant_le_peuple.jpg
 
-（还没生成候选图）
+穿模检查：37 个代理，通过
+
+<img src="review/art/e025_1.webp" width="300"> <img src="review/art/e025_1.webp" width="120">
 
 ### ☐ 1859　达尔文《物种起源》
 
-scene：Charles Darwin writing On the Origin of Species in his study at Down House, Kent, 1859: a balding middle-aged Victorian gentleman with grey side-whiskers and no beard, dark frock coat, at a wooden desk piled with manuscripts and specimen jars, a cabinet of beetles, pigeon cages, a garden with a small greenhouse outside the window
+搭了什么：唐恩宅书房：半秃、灰白鬓角、没有大胡子的达尔文拿着手稿站在写字台旁；画架上是分支的“生命之树”草图；书架、甲虫标本柜、鸽笼里两只鸽子。
 
-参考图：达尔文坐像（约 1854 年，照片，未核对）　https://commons.wikimedia.org/wiki/File:Charles_Darwin_seated_crop.jpg
+核对用的图：达尔文坐像（约 1854 年，照片，未核对）　https://commons.wikimedia.org/wiki/File:Charles_Darwin_seated_crop.jpg
 
-（还没生成候选图）
+穿模检查：17 个代理，通过
+
+<img src="review/art/e065_1.webp" width="300"> <img src="review/art/e065_1.webp" width="120">
 
 ### ☐ 1871　德意志帝国成立
 
-scene：the proclamation of the German Empire in the Hall of Mirrors at Versailles, January 1871: a long gilded hall with tall mirrors and crystal chandeliers, Prussian officers in dark blue uniforms and spiked helmets raising swords and cheering toward a small dais where the new emperor stands, regimental flags
+搭了什么：凡尔赛宫镜厅：拱形镜子和金框、水晶灯；台阶上戴尖顶盔、白鬓角的威廉一世；台前穿白色胸甲骑兵制服、拿着宣言的俾斯麦；军官举刀、举盔欢呼；黑白团旗。
 
-参考图：宣布德意志帝国成立（维尔纳，1885 年版，油画）　https://commons.wikimedia.org/wiki/File%3AA_v_Werner_-_Kaiserproklamation_am_18_Januar_1871_%283._Fassung_1885%29.jpg
+核对用的图：宣布德意志帝国成立（维尔纳，1885 年版，油画）　https://commons.wikimedia.org/wiki/File%3AA_v_Werner_-_Kaiserproklamation_am_18_Januar_1871_%283._Fassung_1885%29.jpg
 
-（还没生成候选图）
+穿模检查：55 个代理，通过
+
+<img src="review/art/e071_1.webp" width="300"> <img src="review/art/e071_1.webp" width="120">
 
 ## 四、1885–1914 年的问题（草稿，请勾选）
 

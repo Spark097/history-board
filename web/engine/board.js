@@ -295,9 +295,9 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
   // 立体感画在图里，盘面正俯视也不要紧；没有插画的事件照旧用圆章 / 模型。插画是示意图，不是史料。
   const eventArt = new Map((pack.eventArt || []).map(a => [a.event, { ...a, url: packBase + a.file }]));
   const ART_SMALL = 2.8, ART_BIG = 76;   // 全景：圆章的 2.8 倍（约 20px）；推近：76px 高
-  // 推近：不超过格子宽（也不超过 76px），方块的中心（约图高 62% 处，顶面和侧面的交界）落在格心，不悬到别的年份上
-  const artPx = d => (modelsOn() ? Math.min(ART_BIG, cellPx() * 0.95) : Math.max(14, badgeR(d) * ART_SMALL));
-  const artIcon = (a, up) => ({ url: a.url, id: 'art|' + a.event + (up ? '|u' : ''), width: a.w, height: a.h, anchorY: up ? a.h * 0.62 : a.h / 2 });
+  // 推近：和模型同一套尺寸（最多 76px），台面正中（eventArt 的 anchor）落在格心，不悬到别的年份上
+  const artPx = d => (modelsOn() ? Math.min(ART_BIG, sizePx(d) * 1.3) : Math.max(14, badgeR(d) * ART_SMALL));   // 推近：比同一格的模型大三成（模型的大小已按格子算好，不压邻格）
+  const artIcon = (a, up) => ({ url: a.url, id: 'art|' + a.event + (up ? '|u' : ''), width: a.w, height: a.h, anchorY: up ? a.h * (a.anchor || 0.62) : a.h / 2 });   // anchor：台面正中在图里的高度比例（出图时算好）
   const BADGE_MIN = 5;
   const badgeR = d => Math.max(1.8, Math.min(8, (d.nnKey ?? 12) * ppu() / 2.9 - 1));   // 屏幕上按方框算不相叠，斜着挨的也算
   const pieceR = d => (d.key0 ? badgeR(d) : dotR(d));

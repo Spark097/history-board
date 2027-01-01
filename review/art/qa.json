@@ -1,0 +1,32 @@
+{
+ "e009": {
+  "parts": 73,
+  "collisions": [],
+  "feet": [],
+  "clear": true
+ },
+ "e025": {
+  "parts": 37,
+  "collisions": [],
+  "feet": [],
+  "clear": true
+ },
+ "e059": {
+  "parts": 37,
+  "collisions": [],
+  "feet": [],
+  "clear": true
+ },
+ "e065": {
+  "parts": 17,
+  "collisions": [],
+  "feet": [],
+  "clear": true
+ },
+ "e071": {
+  "parts": 55,
+  "collisions": [],
+  "feet": [],
+  "clear": true
+ }
+}
