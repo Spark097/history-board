@@ -364,5 +364,1195 @@
    "parts": 4,
    "label": "塞、罗、黑独立"
   }
+ ],
+ "stages": [
+  {
+   "id": "s_uk_1",
+   "region": "uk",
+   "from": 1789,
+   "to": 1815,
+   "name": "对法战争与工业起步",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "特拉法加海战（斯坦菲尔德）",
+     "src": "base/s_uk_1_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AThe_Battle_of_Trafalgar_by_William_Clarkson_Stanfield.jpg",
+     "file": "The_Battle_of_Trafalgar_by_William_Clarkson_Stanfield.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.26,
+      0.26,
+      0.74,
+      0.74
+     ]
+    },
+    {
+     "title": "夜色中的科尔布鲁克代尔（卢泰尔堡，1801）",
+     "src": "base/s_uk_1_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3APhilipp_Jakob_Loutherbourg_d._J._-_Coalbrookdale_by_Night_-_WGA13730.jpg",
+     "file": "Philipp_Jakob_Loutherbourg_d._J._-_Coalbrookdale_by_Night_-_WGA13730.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.15,
+      0.205,
+      0.55,
+      0.645
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_uk_2",
+   "region": "uk",
+   "from": 1815,
+   "to": 1848,
+   "name": "改革与宪章运动",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "彼得卢屠杀（1819 年版画）",
+     "src": "base/s_uk_2_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3APeterloo_Massacre.png",
+     "file": "Peterloo_Massacre.png",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.26,
+      0.26,
+      0.74,
+      0.74
+     ]
+    },
+    {
+     "title": "肯宁顿公地宪章派大集会（基尔伯恩，1848 年照片）",
+     "src": "base/s_uk_2_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AChartist_meeting%2C_Kennington_Common.jpg",
+     "file": "Chartist_meeting,_Kennington_Common.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.3,
+      0.345,
+      0.7,
+      0.705
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_uk_3",
+   "region": "uk",
+   "from": 1848,
+   "to": 1880,
+   "name": "维多利亚时代的繁荣与贫民窟",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "1851 年万国博览会开幕",
+     "src": "base/s_uk_3_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AThe_great_industrial_exhibition_of_1851._Plate_1._The_inauguration_LCCN2003665157.jpg",
+     "file": "The_great_industrial_exhibition_of_1851._Plate_1._The_inauguration_LCCN2003665157.jpg",
+     "license": "Public domain; PD-1923",
+     "basis": "维基共享资源标为「Public domain; PD-1923」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.26,
+      0.255,
+      0.74,
+      0.695
+     ]
+    },
+    {
+     "title": "多雷《伦敦朝圣》里的贫民窟（1872）",
+     "src": "base/s_uk_3_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3ADore_London.jpg",
+     "file": "Dore_London.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.26,
+      0.22,
+      0.74,
+      0.78
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_uk_4",
+   "region": "uk",
+   "from": 1880,
+   "to": 1914,
+   "name": "工会、选举权与帝国",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "罢工（赫科默，1891）",
+     "src": "base/s_uk_4_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AHubert_von_Herkomer_%281849-1914%29_-_On_Strike_-_03-1294_-_Royal_Academy_of_Arts.jpg",
+     "file": "Hubert_von_Herkomer_(1849-1914)_-_On_Strike_-_03-1294_-_Royal_Academy_of_Arts.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.18,
+      0.105,
+      0.82,
+      0.545
+     ]
+    },
+    {
+     "title": "潘克赫斯特在白金汉宫前被捕（1914）",
+     "src": "base/s_uk_4_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AMrs_Emmeline_Pankhurst%2C_Leader_of_the_Women%27s_Suffragette_movement%2C_is_arrested_outside_Buckingham_Palace_while_trying_to_present_a_petition_to_King_George_V_in_May_1914._Q81486.jpg",
+     "file": "Mrs_Emmeline_Pankhurst,_Leader_of_the_Women's_Suffragette_movement,_is_arrested_outside_Buckingham_Palace_while_trying_to_present_a_petition_to_King_George_V_in_May_1914._Q81486.jpg",
+     "license": "Public domain",
+     "basis": "维基共享资源标为「Public domain」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.35,
+      0.255,
+      0.75,
+      0.695
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_fr_1",
+   "region": "fr",
+   "from": 1789,
+   "to": 1799,
+   "name": "大革命",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "攻占巴士底狱（乌埃尔，1789）",
+     "src": "base/s_fr_1_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3APrise_de_la_Bastille.jpg",
+     "file": "Prise_de_la_Bastille.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.165,
+      0.17,
+      0.685,
+      0.73
+     ]
+    },
+    {
+     "title": "处决路易十六（1793）",
+     "src": "base/s_fr_1_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AHinrichtung_Ludwig_des_XVI.png",
+     "file": "Hinrichtung_Ludwig_des_XVI.png",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.295,
+      0.105,
+      0.655,
+      0.545
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_fr_2",
+   "region": "fr",
+   "from": 1799,
+   "to": 1815,
+   "name": "拿破仑",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "拿破仑加冕（大卫）",
+     "src": "base/s_fr_2_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AJacques-Louis_David_-_The_Coronation_of_Napoleon_%281805-1807%29.jpg",
+     "file": "Jacques-Louis_David_-_The_Coronation_of_Napoleon_(1805-1807).jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.355,
+      0.35,
+      0.795,
+      0.75
+     ]
+    },
+    {
+     "title": "拿破仑越过阿尔卑斯山（大卫）",
+     "src": "base/s_fr_2_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3ADavid_-_Napoleon_crossing_the_Alps_-_Malmaison1.jpg",
+     "file": "David_-_Napoleon_crossing_the_Alps_-_Malmaison1.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.26,
+      0.12,
+      0.74,
+      0.68
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_fr_3",
+   "region": "fr",
+   "from": 1815,
+   "to": 1848,
+   "name": "复辟与七月王朝",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "自由引导人民（德拉克洛瓦，1830）",
+     "src": "base/s_fr_3_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3ALa_Libert%C3%A9_guidant_le_peuple_-_Eug%C3%A8ne_Delacroix_-_Mus%C3%A9e_du_Louvre_Peintures_RF_129_-_apr%C3%A8s_restauration_2024.jpg",
+     "file": "La_Liberté_guidant_le_peuple_-_Eugène_Delacroix_-_Musée_du_Louvre_Peintures_RF_129_-_après_restauration_2024.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.345,
+      0.12,
+      0.705,
+      0.68
+     ]
+    },
+    {
+     "title": "特朗斯诺南街（杜米埃）",
+     "src": "base/s_fr_3_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3ARue_Transnonain.jpg",
+     "file": "Rue_Transnonain.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.265,
+      0.305,
+      0.785,
+      0.745
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_fr_4",
+   "region": "fr",
+   "from": 1848,
+   "to": 1870,
+   "name": "二月革命与第二帝国",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "1848 年六月起义的街垒",
+     "src": "base/s_fr_4_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AJune_Rebellion.jpg",
+     "file": "June_Rebellion.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.165,
+      0.215,
+      0.685,
+      0.735
+     ]
+    },
+    {
+     "title": "拉马丁在市政厅前拒绝红旗（菲利波托）",
+     "src": "base/s_fr_4_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3APhilippoteaux_-_Lamartine_in_front_of_the_Town_Hall_of_Paris_rejects_the_red_flag.jpg",
+     "file": "Philippoteaux_-_Lamartine_in_front_of_the_Town_Hall_of_Paris_rejects_the_red_flag.jpg",
+     "license": "CC0",
+     "basis": "维基共享资源标为「CC0」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.255,
+      0.26,
+      0.695,
+      0.74
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_fr_5",
+   "region": "fr",
+   "from": 1870,
+   "to": 1914,
+   "name": "公社与第三共和",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "巴黎公社的街垒（1871 年照片）",
+     "src": "base/s_fr_5_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3ABarricade_Voltaire_Lenoir_Commune_Paris_1871.jpg",
+     "file": "Barricade_Voltaire_Lenoir_Commune_Paris_1871.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.265,
+      0.36,
+      0.785,
+      0.84
+     ]
+    },
+    {
+     "title": "德雷福斯被革除军籍（1895）",
+     "src": "base/s_fr_5_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3ADegradation_alfred_dreyfus.jpg",
+     "file": "Degradation_alfred_dreyfus.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.405,
+      0.365,
+      0.845,
+      0.885
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_de_1",
+   "region": "de",
+   "from": 1789,
+   "to": 1815,
+   "name": "拿破仑与解放战争",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "拿破仑进入柏林（梅尼耶，1806）",
+     "src": "base/s_de_1_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3ACharles_Meynier_-_Entr%C3%A9e_de_Napol%C3%A9on_%C3%A0_Berlin._27_octobre_1806.jpg",
+     "file": "Charles_Meynier_-_Entrée_de_Napoléon_à_Berlin._27_octobre_1806.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.26,
+      0.405,
+      0.74,
+      0.845
+     ]
+    },
+    {
+     "title": "莱比锡会战（莫什科夫）",
+     "src": "base/s_de_1_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AMoshkovVI_SrazhLeypcigomGRM.jpg",
+     "file": "MoshkovVI_SrazhLeypcigomGRM.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.265,
+      0.345,
+      0.785,
+      0.705
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_de_2",
+   "region": "de",
+   "from": 1815,
+   "to": 1848,
+   "name": "复辟、饥饿与民族运动",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "汉巴赫节",
+     "src": "base/s_de_2_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AZug-zum-hambacher-schloss_1-1200x825.jpg",
+     "file": "Zug-zum-hambacher-schloss_1-1200x825.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.22,
+      0.12,
+      0.78,
+      0.68
+     ]
+    },
+    {
+     "title": "汉巴赫节（《凉亭》1898）",
+     "src": "base/s_de_2_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3ADie_Gartenlaube_%281898%29_b_0013_3.jpg",
+     "file": "Die_Gartenlaube_(1898)_b_0013_3.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.22,
+      0.12,
+      0.78,
+      0.68
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_de_3",
+   "region": "de",
+   "from": 1848,
+   "to": 1871,
+   "name": "三月革命与统一战争",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "圣保罗教堂里的法兰克福国民议会（1848）",
+     "src": "base/s_de_3_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AZeitgen%C3%B6ssige_Lithografie_der_Nationalversammlung_in_der_Paulskirche.jpg",
+     "file": "Zeitgenössige_Lithografie_der_Nationalversammlung_in_der_Paulskirche.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.34,
+      0.35,
+      0.66,
+      0.75
+     ]
+    },
+    {
+     "title": "攻打亚历山大广场的街垒（1848）",
+     "src": "base/s_de_3_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AAngriff_auf_die_Barrikade_am_Alexanderplatz_Berlin_18_M%C3%A4rz_1848.jpg",
+     "file": "Angriff_auf_die_Barrikade_am_Alexanderplatz_Berlin_18_März_1848.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.315,
+      0.3,
+      0.835,
+      0.7
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_de_4",
+   "region": "de",
+   "from": 1871,
+   "to": 1914,
+   "name": "德意志帝国与工业化",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "宣布德意志帝国成立（维尔纳，1885 年版）",
+     "src": "base/s_de_4_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AA_v_Werner_-_Kaiserproklamation_am_18_Januar_1871_%283._Fassung_1885%29.jpg",
+     "file": "A_v_Werner_-_Kaiserproklamation_am_18_Januar_1871_(3._Fassung_1885).jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.105,
+      0.36,
+      0.545,
+      0.84
+     ]
+    },
+    {
+     "title": "轧铁厂（门采尔）",
+     "src": "base/s_de_4_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AAdolph_Menzel_-_Eisenwalzwerk_-_Google_Art_Project.jpg",
+     "file": "Adolph_Menzel_-_Eisenwalzwerk_-_Google_Art_Project.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.26,
+      0.305,
+      0.74,
+      0.745
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_it_1",
+   "region": "it",
+   "from": 1789,
+   "to": 1815,
+   "name": "拿破仑统治",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "阿尔科莱桥上的波拿巴（格罗）",
+     "src": "base/s_it_1_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3A1801_Antoine-Jean_Gros_-_Bonaparte_on_the_Bridge_at_Arcole.jpg",
+     "file": "1801_Antoine-Jean_Gros_-_Bonaparte_on_the_Bridge_at_Arcole.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.265,
+      0.105,
+      0.785,
+      0.545
+     ]
+    },
+    {
+     "title": "马伦哥会战（勒热纳）",
+     "src": "base/s_it_1_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3ALejeune_-_Bataille_de_Marengo.jpg",
+     "file": "Lejeune_-_Bataille_de_Marengo.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.225,
+      0.445,
+      0.825,
+      0.805
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_it_2",
+   "region": "it",
+   "from": 1815,
+   "to": 1861,
+   "name": "复兴运动",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "米兰五日起义（韦拉齐）",
+     "src": "base/s_it_2_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AEpisodio_delle_cinque_giornate_%28Baldassare_Verazzi%29.jpg",
+     "file": "Episodio_delle_cinque_giornate_(Baldassare_Verazzi).jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.22,
+      0.16,
+      0.78,
+      0.64
+     ]
+    },
+    {
+     "title": "千人远征从夸尔托出发",
+     "src": "base/s_it_2_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3APartenza_da_Quarto.jpg",
+     "file": "Partenza_da_Quarto.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.255,
+      0.305,
+      0.695,
+      0.745
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_it_3",
+   "region": "it",
+   "from": 1861,
+   "to": 1914,
+   "name": "统一之后：罗马与移民",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "庇亚门突破（阿德莫洛，1870）",
+     "src": "base/s_it_3_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3ABreccia_di_Porta_Pia_Ademollo.jpg",
+     "file": "Breccia_di_Porta_Pia_Ademollo.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.18,
+      0.45,
+      0.82,
+      0.85
+     ]
+    },
+    {
+     "title": "移民（托马西，1896；阿利纳里兄弟翻拍）",
+     "src": "base/s_it_3_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AGebr%C3%BCder_Alinari_-_Auswanderer_aus_Angiolo_Tommasi_%28Zeno_Fotografie%29.jpg",
+     "file": "Gebrüder_Alinari_-_Auswanderer_aus_Angiolo_Tommasi_(Zeno_Fotografie).jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.18,
+      0.405,
+      0.82,
+      0.845
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_at_1",
+   "region": "at",
+   "from": 1789,
+   "to": 1848,
+   "name": "维也纳会议与梅特涅体制",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "维也纳会议（伊萨贝）",
+     "src": "base/s_at_1_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3ACongressVienna.jpg",
+     "file": "CongressVienna.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.225,
+      0.355,
+      0.825,
+      0.795
+     ]
+    },
+    {
+     "title": "梅特涅像",
+     "src": "base/s_at_1_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AGraf_Clemens_Metternich.jpg",
+     "file": "Graf_Clemens_Metternich.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.26,
+      0.105,
+      0.74,
+      0.545
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_at_2",
+   "region": "at",
+   "from": 1848,
+   "to": 1914,
+   "name": "维也纳革命与二元帝国",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "弗朗茨·约瑟夫与伊丽莎白加冕匈牙利国王、王后（1867）",
+     "src": "base/s_at_2_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3ACoronation_of_Franz_Joseph_I_and_his_wife_Elisabeth_as_King_and_Queen_of_Hungary.jpg",
+     "file": "Coronation_of_Franz_Joseph_I_and_his_wife_Elisabeth_as_King_and_Queen_of_Hungary.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.255,
+      0.255,
+      0.695,
+      0.695
+     ]
+    },
+    {
+     "title": "弗朗茨·约瑟夫在加冕山上挥剑（1867）",
+     "src": "base/s_at_2_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3ACoronation_sword-strokes_of_Franz_Joseph_I_on_coronation_hill_in_Presburg.jpg",
+     "file": "Coronation_sword-strokes_of_Franz_Joseph_I_on_coronation_hill_in_Presburg.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.305,
+      0.215,
+      0.745,
+      0.735
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_pl_1",
+   "region": "pl",
+   "from": 1789,
+   "to": 1855,
+   "name": "瓜分、拿破仑与起义",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "拿破仑从莫斯科撤退（诺森）",
+     "src": "base/s_pl_1_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3ANapoleons_retreat_from_Moscow_by_Adolph_Northen.jpg",
+     "file": "Napoleons_retreat_from_Moscow_by_Adolph_Northen.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.305,
+      0.205,
+      0.745,
+      0.645
+     ]
+    },
+    {
+     "title": "攻占华沙兵工厂（扎莱斯基，1830）",
+     "src": "base/s_pl_1_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AMarcin_Zaleski%2C_Wzi%C4%99cie_Arsena%C5%82u.jpg",
+     "file": "Marcin_Zaleski,_Wzięcie_Arsenału.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.22,
+      0.355,
+      0.78,
+      0.795
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_pl_2",
+   "region": "pl",
+   "from": 1855,
+   "to": 1914,
+   "name": "农奴解放与改革",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "伏尔加河上的纤夫（列宾）",
+     "src": "base/s_pl_2_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AIlia_Efimovich_Repin_%281844-1930%29_-_Volga_Boatmen_%281870-1873%29.jpg",
+     "file": "Ilia_Efimovich_Repin_(1844-1930)_-_Volga_Boatmen_(1870-1873).jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.17,
+      0.245,
+      0.73,
+      0.605
+     ]
+    },
+    {
+     "title": "起义之后：去教堂的路上（格罗特格尔，1864）",
+     "src": "base/s_pl_2_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AArtur_Grottger_-_Po_powstaniu._W_drodze_do_ko%C5%9Bcio%C5%82a_1864.jpg",
+     "file": "Artur_Grottger_-_Po_powstaniu._W_drodze_do_kościoła_1864.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.18,
+      0.13,
+      0.82,
+      0.77
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_bk_1",
+   "region": "bk",
+   "from": 1789,
+   "to": 1830,
+   "name": "奥斯曼治下与希腊起义",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "希俄斯岛的屠杀（德拉克洛瓦，1824）",
+     "src": "base/s_bk_1_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AEug%C3%A8ne_Delacroix_-_Le_Massacre_de_Scio.jpg",
+     "file": "Eugène_Delacroix_-_Le_Massacre_de_Scio.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.18,
+      0.315,
+      0.82,
+      0.835
+     ]
+    },
+    {
+     "title": "迈索隆吉翁突围（弗里扎基斯）",
+     "src": "base/s_bk_1_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AThe_sortie_of_Messologhi_by_Theodore_Vryzakis.jpg",
+     "file": "The_sortie_of_Messologhi_by_Theodore_Vryzakis.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.26,
+      0.31,
+      0.74,
+      0.79
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_bk_2",
+   "region": "bk",
+   "from": 1830,
+   "to": 1914,
+   "name": "巴尔干诸国独立",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "普列文之围（德米特里耶夫-奥连堡斯基）",
+     "src": "base/s_bk_2_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3ADmitriev_019.jpg",
+     "file": "Dmitriev_019.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.17,
+      0.395,
+      0.73,
+      0.755
+     ]
+    },
+    {
+     "title": "格里维察棱堡（1877）",
+     "src": "base/s_bk_2_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AGrivita_1877.jpg",
+     "file": "Grivita_1877.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.22,
+      0.215,
+      0.78,
+      0.735
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_ib_1",
+   "region": "ib",
+   "from": 1789,
+   "to": 1833,
+   "name": "半岛战争",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "1808 年 5 月 3 日（戈雅）",
+     "src": "base/s_ib_1_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AEl_Tres_de_Mayo%2C_by_Francisco_de_Goya%2C_from_Prado_thin_black_margin.jpg",
+     "file": "El_Tres_de_Mayo,_by_Francisco_de_Goya,_from_Prado_thin_black_margin.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.16,
+      0.35,
+      0.64,
+      0.75
+     ]
+    },
+    {
+     "title": "1808 年 5 月 2 日（戈雅）",
+     "src": "base/s_ib_1_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AEl_dos_de_mayo_de_1808_en_Madrid.jpg",
+     "file": "El_dos_de_mayo_de_1808_en_Madrid.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.265,
+      0.265,
+      0.785,
+      0.785
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_ib_2",
+   "region": "ib",
+   "from": 1833,
+   "to": 1914,
+   "name": "卡洛斯战争与动荡",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "处决托里霍斯和他的同伴（希斯伯特，1888）",
+     "src": "base/s_ib_2_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AFusilamiento_de_Torrijos_%28Gisbert%29.jpg",
+     "file": "Fusilamiento_de_Torrijos_(Gisbert).jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.17,
+      0.305,
+      0.73,
+      0.745
+     ]
+    },
+    {
+     "title": "阿尔拉万之战（卡洛斯战争）",
+     "src": "base/s_ib_2_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AAcci%C3%B3n_de_Arlaban.jpg",
+     "file": "Acción_de_Arlaban.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.18,
+      0.4,
+      0.82,
+      0.8
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_low_1",
+   "region": "low",
+   "from": 1789,
+   "to": 1830,
+   "name": "法国统治与滑铁卢",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "滑铁卢战役（萨德勒）",
+     "src": "base/s_low_1_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AThe_Battle_of_Waterloo_%28by_William_Sadler_II%29.jpg",
+     "file": "The_Battle_of_Waterloo_(by_William_Sadler_II).jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.18,
+      0.4,
+      0.82,
+      0.8
+     ]
+    },
+    {
+     "title": "苏格兰永远！（巴特勒）",
+     "src": "base/s_low_1_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AScotland_Forever%21.jpg",
+     "file": "Scotland_Forever!.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.22,
+      0.35,
+      0.78,
+      0.75
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_low_2",
+   "region": "low",
+   "from": 1830,
+   "to": 1914,
+   "name": "比利时独立与工业",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "荷兰骑兵撤退（1830）",
+     "src": "base/s_low_2_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AAftocht_Hollandse_Cavalerie_1830.jpg",
+     "file": "Aftocht_Hollandse_Cavalerie_1830.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.365,
+      0.54,
+      0.885,
+      0.86
+     ]
+    },
+    {
+     "title": "1830 年革命一幕（金特）",
+     "src": "base/s_low_2_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3AAdele_Kindt_Episode_La_r%C3%A9volution_de_1830_%281830%29.jpg",
+     "file": "Adele_Kindt_Episode_La_révolution_de_1830_(1830).jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.175,
+      0.135,
+      0.775,
+      0.815
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  },
+  {
+   "id": "s_ch_1",
+   "region": "ch",
+   "from": 1789,
+   "to": 1914,
+   "name": "从共和国到联邦",
+   "image": 0,
+   "candidates": [
+    {
+     "title": "卢讷恩之战（分离主义联盟战争，1847）",
+     "src": "base/s_ch_1_a.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3ACH-NB_-_Schlacht_bei_Lunnern_1847_-_GS-GRAF-GESCHICHTE.tif",
+     "file": "CH-NB_-_Schlacht_bei_Lunnern_1847_-_GS-GRAF-GESCHICHTE.tif",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.22,
+      0.345,
+      0.78,
+      0.705
+     ]
+    },
+    {
+     "title": "布伦纳营（1847）",
+     "src": "base/s_ch_1_b.webp",
+     "source": "https://commons.wikimedia.org/wiki/File%3ABataillon_brunner.jpg",
+     "file": "Bataillon_brunner.jpg",
+     "license": "Public domain; PDM",
+     "basis": "维基共享资源标为「Public domain; PDM」；作者：不详；日期：不详",
+     "author": "",
+     "date": "",
+     "focus": [
+      0.18,
+      0.35,
+      0.82,
+      0.75
+     ]
+    }
+   ],
+   "sources": [],
+   "verified": false
+  }
  ]
 }

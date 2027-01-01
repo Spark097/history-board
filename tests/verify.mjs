@@ -1,6 +1,6 @@
 // 数据检查：对 packs/ 下每个包（含 _test）检查 events.json 是否合乎本包 pack.json 的定义。
 //   node tests/verify.mjs
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 const root = new URL('../web/packs/', import.meta.url);
 const errors = [];
 const bad = (pack, msg) => errors.push(`[${pack}] ${msg}`);
@@ -99,6 +99,35 @@ for (const id of dirs) {
   for (const h of pack.regionHistory || []) {
     if (!R.has(h.region) || !['merge', 'split'].includes(h.type) || !(h.year >= y0 && h.year <= y1) || !(h.parts >= 2)) bad(id, `regionHistory：${JSON.stringify(h)} 不对`);
   }
+  // 国家 × 阶段底图：id 以 s_ 开头；同一国的阶段首尾相接、盖满本包年份；每张候选图都有来源、版权依据，文件是 webp 且 ≤ 80KB
+  const stages = pack.stages || [];
+  for (const st of stages) {
+    const at = `阶段 ${st.id}`;
+    if (!/^s_/.test(st.id || '')) bad(id, `${at}：id 要以 s_ 开头`);
+    if (!R.has(st.region)) bad(id, `${at}：区域 ${st.region} 不存在`);
+    if (!st.name) bad(id, `${at}：没有阶段名`);
+    if (!(st.from < st.to)) bad(id, `${at}：from 要小于 to`);
+    if (!Array.isArray(st.candidates) || !st.candidates.length) { bad(id, `${at}：没有候选图`); continue; }
+    if (!(st.image >= 0 && st.image < st.candidates.length)) bad(id, `${at}：image 要指向一张候选图`);
+    for (const [k, c] of st.candidates.entries()) {
+      const w = `${at} 候选 ${k}`;
+      if (!c.source || !/^https:\/\//.test(c.source)) bad(id, `${w}：没有来源（source）`);
+      if (!c.license) bad(id, `${w}：没有版权依据（license）`);
+      if (!c.title) bad(id, `${w}：没有图名`);
+      if (c.focus && !(c.focus.length === 4 && c.focus[0] < c.focus[2] && c.focus[1] < c.focus[3] && c.focus.every(v => v >= 0 && v <= 1))) bad(id, `${w}：focus 要是 [x0, y0, x1, y1]，0–1`);
+      const f = new URL(`${id}/${c.src}`, root);
+      if (!/\.webp$/.test(c.src || '')) bad(id, `${w}：图片要是 webp`);
+      else if (!existsSync(f)) bad(id, `${w}：图片 ${c.src} 不存在`);
+      else if (statSync(f).size > 80 * 1024) bad(id, `${w}：图片 ${c.src} 超过 80KB（${Math.round(statSync(f).size / 1024)}KB）`);
+    }
+  }
+  const stReg = [...new Set(stages.map(s => s.region))];
+  for (const r of stReg) {
+    const list = stages.filter(s => s.region === r).sort((a, b) => a.from - b.from);
+    if (list[0].from > y0 || list[list.length - 1].to < y1) bad(id, `区域 ${r} 的阶段没有盖满 ${y0}–${y1}`);
+    for (let i = 1; i < list.length; i++) if (list[i].from !== list[i - 1].to) bad(id, `区域 ${r} 的阶段 ${list[i - 1].id} 和 ${list[i].id} 没有首尾相接`);
+  }
+  if (stages.length) for (const r of new Set(events.map(e => e.region))) if (!stReg.includes(r)) bad(id, `区域 ${r} 有事件，但没有阶段底图`);
   const nx = S.map(s => `${s.name} ${lists[s.id].length} 条`).join('，');
   console.log(`[${id}] ${events.length} 条事件${nx ? '，' + nx : ''}，待核对 ${unverified} 条`);
 }

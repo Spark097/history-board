@@ -28,6 +28,20 @@ async function main() {
   const tests = testEvents(pack);
 
   const board = createBoard({ parent: $('stage'), pack, packBase: base, onSelect: select, onView: placeLabels });
+  board.onBase = () => placeLabels();
+  // 手机上按住一格（半秒）看这一格的阶段名和图的来历；手指一动或松开就收起
+  {
+    const tip = document.createElement('div'); tip.id = 'hold'; tip.className = 'deck-tip'; tip.hidden = true; document.body.appendChild(tip);
+    let timer = 0, at = null;
+    const stop = () => { clearTimeout(timer); timer = 0; tip.hidden = true; };
+    $('stage').addEventListener('pointerdown', ev => {
+      if (ev.pointerType === 'mouse') return;
+      stop(); at = [ev.clientX, ev.clientY];
+      timer = setTimeout(() => { const c = board.stageAt(at[0], at[1]); if (!c) return; tip.textContent = board.stageText(c); tip.hidden = false; tip.style.left = Math.min(innerWidth - 270, Math.max(8, at[0] - 120)) + 'px'; tip.style.top = Math.max(8, at[1] - 70) + 'px'; }, 500);
+    });
+    $('stage').addEventListener('pointermove', ev => { if (at && Math.hypot(ev.clientX - at[0], ev.clientY - at[1]) > 8) stop(); });
+    for (const t of ['pointerup', 'pointercancel']) $('stage').addEventListener(t, stop);
+  }
   window.__board = board;
   window.__pick = id => select(current.find(x => x.id === id));   // 给截图脚本用
 
@@ -48,7 +62,7 @@ async function main() {
   // 年份：每十年一个，写在路面朝环内一侧（环内是空的，不会和格子挤）；首尾两年也标出来。
   // 区域名：写在每一簇格子旁边的空位上；全景用单字简称，放大到能看见模型时用全名；放不下就不显示（规则四）。
   let sel = null;
-  let years = [], regs = [], pds = [], sts = [], hss = [], qls = [];
+  let years = [], regs = [], pds = [], sts = [], hss = [], qls = [], fts = [], sgs = [];
   const regionOf = new Map(pack.regions.map(r => [r.id, r]));
   const ink = r => `rgb(${darken(darken(regionBase(r))).join(',')})`;
   function buildLabels() {
@@ -69,12 +83,17 @@ async function main() {
     hss = (L.history || []).map(h => ({ h, text: `${h.year} ${h.label}`, p: [h.at.x, h.at.y, 0.05] }));
     // 问题名：聚焦一个国家或选中一个问题时，写在问题那一道的中段旁边
     qls = (L.bars || []).map(b => { const q = current.find(x => x.id === b.id); return { b, text: `${q.title} ${b.from}–${b.to}` }; });
+    // 底图格子的注脚（国家简称＋起始年，小字，写在格子角上）和阶段名（放大后写在格子里沿）
+    fts = (L.stageCells || []).map(c => ({ c, text: `${regionOf.get(c.region).short || ''} ${c.from}` }));
+    sgs = (L.stageCells || []).map(c => ({ c, text: `${c.name} ${c.from}–${c.to}` }));
     box.innerHTML = years.map(l => `<span class="lab yr${l.edge ? ' edge' : ''}">${esc(l.text)}</span>`).join('')
       + pds.map(l => `<span class="lab pd">${esc(l.name)}<small>${esc(l.span)}</small></span>`).join('')
       + regs.map(l => `<span class="lab rg" style="color:${ink(l.r)}"></span>`).join('')
       + sts.map(l => `<span class="lab st" style="color:${ink(l.r)}">${esc(l.t.name)}</span>`).join('')
       + hss.map(l => `<span class="lab hs">${esc(l.text)}</span>`).join('')
-      + qls.map(l => `<span class="lab ql">${esc(l.text)}</span>`).join('');
+      + qls.map(l => `<span class="lab ql">${esc(l.text)}</span>`).join('')
+      + fts.map(l => `<span class="lab ft">${esc(l.text)}</span>`).join('')
+      + sgs.map(l => `<span class="lab sg">${esc(l.text)}</span>`).join('');
     const spans = [...box.querySelectorAll('.lab')];
     const rest = spans;
     years.forEach((l, i) => { l.el = rest[i]; });
@@ -83,6 +102,9 @@ async function main() {
     sts.forEach((l, i) => { l.el = rest[years.length + pds.length + regs.length + i]; });
     hss.forEach((l, i) => { l.el = rest[years.length + pds.length + regs.length + sts.length + i]; });
     qls.forEach((l, i) => { l.el = rest[years.length + pds.length + regs.length + sts.length + hss.length + i]; });
+    const n0 = years.length + pds.length + regs.length + sts.length + hss.length + qls.length;
+    fts.forEach((l, i) => { l.el = rest[n0 + i]; });
+    sgs.forEach((l, i) => { l.el = rest[n0 + fts.length + i]; });
     placeLabels();
   }
   let raf = 0;
@@ -102,7 +124,33 @@ async function main() {
       const push = (x, y, u, w, h, gap) => { const e = Math.abs(u[0]) * w / 2 + Math.abs(u[1]) * h / 2 + gap; return [x + u[0] * e, y + u[1] * e]; };
       const dirOf = (p, v) => { const [x0, y0] = board.project(p), [x1, y1] = board.project([p[0] + v[0], p[1] + v[1], p[2] || 0]); const n = Math.hypot(x1 - x0, y1 - y0) || 1; return [(x1 - x0) / n, (y1 - y0) / n]; };
       // 标签都不压（亮着的）棋子：压到就换下一个位置，都压到就不写（图例里有全部时期）
-      const pieces = board.pieceBoxes(), onPiece = a => pieces.some(b => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]);
+      const models = board.modelsOn();
+      // 全景时（底图是主角）字也不压图像主体
+      const pieces = board.pieceBoxes(), onPiece = a => pieces.some(b => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]) || (!models && board.onSubject(a));
+      // 注脚：国家简称＋年份，写在格子的角上，整个落在自己格子里；选中国家时只写那一国
+      const footed = new Set();
+      for (const l of fts) {
+        let done = false;
+        if (!(sel && sel.region && sel.region !== l.c.region)) {
+          const hw = l.text.length * 3.6 + 3, hh = 7;
+          // 候选点从离格子中心最远的试起，整个字落进格子里、不压主体和棋子
+          for (const sp of l.c.foot) {
+            const [x, y] = board.project([sp.x, sp.y, 0.05]), a = [x - hw, y - hh, x + hw, y + hh];
+            if (!onScreen(x, y) || hit(a) || !board.inStage(a, l.c) || onPiece(a)) continue;
+            take(a); put(l.el, x, y); done = true; footed.add(l.c.region); break;
+          }
+        }
+        if (!done) l.el.style.display = 'none';
+      }
+      // 阶段名：放大以后才写（全景按住、悬停看）
+      for (const l of sgs) {
+        let done = false;
+        if (models && !(sel && sel.region && sel.region !== l.c.region)) {
+          const [x, y] = board.project([l.c.labelAt.x, l.c.labelAt.y, 0.05]), hw = l.text.length * 6 + 4, a = [x - hw, y - 9, x + hw, y + 9];
+          if (onScreen(x, y) && !hit(a) && !onPiece(a) && board.inStage(a, l.c)) { take(a); put(l.el, x, y); done = true; }
+        }
+        if (!done) l.el.style.display = 'none';
+      }
       // 时期名：全景只写名字，放大后再跟上起止年份
       for (const l of pds) {
         l.el.classList.toggle('full', full);
@@ -136,13 +184,13 @@ async function main() {
         let done = false;
         for (const [x, y] of tries) {
           const a = [x - hw, y - 10.5, x + hw, y + 10.5];
-          if (!onScreen(x, y) || hit(a) || (!l.edge && onPiece(a))) continue;
+          if (!onScreen(x, y) || hit(a) || (!l.edge && onPiece(a)) || (!models && board.onSubject(a))) continue;
           take(a); put(l.el, x, y); done = true; break;
         }
         if (!done) l.el.style.display = 'none';
       }
       for (const l of sts) {
-        if (sel && sel.region && sel.region !== l.t.region) { l.el.style.display = 'none'; continue; }
+        if ((sel && sel.region && sel.region !== l.t.region) || (!models && L.stageCells && L.stageCells.length)) { l.el.style.display = 'none'; continue; }
         const [x, y] = board.project(l.p), hw = l.t.name.length * 6 + 3, a = [x - hw, y - 9, x + hw, y + 9];
         if (!onScreen(x, y) || hit(a) || onPiece(a)) { l.el.style.display = 'none'; continue; }
         take(a); put(l.el, x, y);
@@ -170,7 +218,7 @@ async function main() {
         let done = false;
         for (const sp of l.h.spots || [l.h.at]) {
           const [x, y] = board.project([sp.x, sp.y, 0.05]), a = [x - hw, y - 8, x + hw, y + 8];
-          if (!onScreen(x, y) || hit(a) || onPiece(a)) continue;
+          if (!onScreen(x, y) || a[0] < 2 || a[2] > w - 2 || hit(a) || onPiece(a)) continue;   // 整个写在屏幕里，不被切掉
           take(a); put(l.el, x, y); done = true; break;
         }
         if (!done) l.el.style.display = 'none';
@@ -178,6 +226,7 @@ async function main() {
       for (const l of regs) {
         // 有高亮时，没有亮着的格子的那一簇区域名变淡（不隐藏：淡掉的扇形也要认得出是哪国）
         l.el.classList.toggle('dim', !!sel && !l.k.cells.some(c => board.lit(c)));
+        if (footed.has(l.r.id) && !models) { l.el.style.display = 'none'; continue; }   // 注脚里已经有国家简称
         const text = full ? l.r.name : (l.r.short || l.r.name);
         if (text !== l.text) { l.el.textContent = text; l.text = text; }
         const hw = (text.length * fs) / 2 + 2, hh = fs / 2 + 2;
