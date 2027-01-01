@@ -40,6 +40,8 @@ async function open(name, ctxOpts, query = '') {
   await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   await page.goto(url + query);
   await page.waitForFunction(() => document.body.classList.contains('ready') || !document.getElementById('msg').hidden, null, { timeout: 30000 });
+  // 底图（每格一张历史图像）是异步合成的，等它好了再截图
+  await page.waitForFunction(() => !window.__board || window.__board.baseReady, null, { timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(1500);
   return { page, ctx, logs, name };
 }
@@ -58,9 +60,18 @@ const filterFontErrors = logs => logs.filter(t => !/fonts\.(googleapis|gstatic)|
   const overlap = labs.some((a, i) => labs.some((b, j) => j > i && a[0] < b[2] - 1 && a[2] > b[0] + 1 && a[1] < b[3] - 1 && a[3] > b[1] + 1));
   ok(!overlap, '桌面：有两个标签叠在一起');
   // 区域名
-  const shown = await page.$$eval('.lab.rg', els => els.filter(e => e.style.display !== 'none').length);
+  // 区域名：有底图时，格子注脚里已经写了国家简称，区域名就不再写；两者之一写出来就算
+  const shown = await page.evaluate(() => { const ft = [...document.querySelectorAll('.lab.ft')].filter(e => e.style.display !== 'none').map(e => e.textContent.split(' ')[0]); return __app.layout.clusters.filter((k, i) => { const r = __app.pack.regions.find(x => x.id === k.region); return ft.includes(r.short) || [...document.querySelectorAll('.lab.rg')].some(e => e.style.display !== 'none' && (e.textContent === r.short || e.textContent === r.name)); }).length; });
   const total = await page.evaluate(() => __app.layout.clusters.length);
   ok(shown >= total * 0.6, `桌面：区域名只显示了 ${shown}/${total} 个`);
+  // 底图：每个有阶段的国家都铺了图；全景时没有文字压在图像主体上；全景是圆点，放大后才是模型
+  const base = await page.evaluate(() => ({ cells: (__board.layout.stageCells || []).length, subjects: __board.subjects.length, models: __board.modelsOn() }));
+  ok(base.cells > 0 && base.subjects === base.cells, `桌面：底图格子 ${base.cells} 个，铺上图的 ${base.subjects} 个`);
+  ok(!base.models, '桌面：全景时棋子应该是小圆点，不是模型');
+  const onSub = await page.evaluate(() => [...document.querySelectorAll('.lab')].filter(e => e.style.display !== 'none').filter(e => { const r = e.getBoundingClientRect(); return __board.onSubject([r.left, r.top, r.right, r.bottom]); }).map(e => e.textContent));
+  ok(onSub.length === 0, `桌面：全景有文字压在图像主体上：${onSub.join('、')}`);
+  const fts = await page.$$eval('.lab.ft', els => els.filter(e => e.style.display !== 'none').length);
+  console.log(`桌面首屏：格子注脚 ${fts}/${base.cells} 个`);
   console.log(`桌面首屏：区域名显示 ${shown}/${total} 个`);
   // 合流 / 分裂的说明全景都写出来（扇形窄的挪到盘外沿）
   const hsHidden = await page.$$eval('.lab.hs', els => els.filter(e => e.style.display === 'none').map(e => e.textContent));

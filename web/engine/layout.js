@@ -282,6 +282,20 @@ export function discLayout(pack, events, { focus = null, K: fixedK = null } = {}
   // 扇形底色带 + 区域名（扇形外沿和内沿各一个）
   const ring = (r0, r1, a0, a1) => { const n = Math.max(4, Math.ceil((a1 - a0) * 24)), o = [], i = []; for (let k = 0; k <= n; k++) { const th = a0 + (a1 - a0) * k / n; const p = pol(r1, th), q = pol(r0, th); o.push([p.x, p.y]); i.push([q.x, q.y]); } return o.concat(i.reverse()); };
   const lanes = sectors.map(s => ({ region: s.region, polygon: ring(R0 - 1, RMAX + 1, s.a0 + 0.004, s.a1 - 0.004), cells: cells.filter(d => d.region === s.region) }));
+  // 国家 × 阶段的底图格子：扇形里从 from 那一圈到 to 那一圈的一段环（阶段含 from、不含 to，最后一段含末年）。
+  // 注脚的候选位置：格子的四个角往里缩一点（图像主体放在格子中间，角上最不容易压到）
+  const stageCells = [];
+  for (const st of pack.stages || []) {
+    const s = secOf.get(st.region); if (!s) continue;
+    const r0 = st.from <= y0 ? R0 - 1 : R0 + (st.from - y0 - 0.5) * K, r1 = st.to >= y1 ? RMAX + 1 : R0 + (st.to - y0 - 0.5) * K;
+    const a0 = s.a0 + 0.004, a1 = s.a1 - 0.004, mid = (a0 + a1) / 2, rm = (r0 + r1) / 2, c = pol(rm, mid);
+    // 候选点：格子里撒一片（半径 5 档 × 角度 9 档），离格子中心越远越先试（图像主体在中间）
+    const foot = [];
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 9; j++) { const q = pol(r0 + (r1 - r0) * (0.08 + 0.84 * i / 4), a0 + (a1 - a0) * (0.06 + 0.88 * j / 8)); foot.push({ x: q.x, y: q.y }); }
+    foot.sort((p, q) => Math.hypot(q.x - c.x, q.y - c.y) - Math.hypot(p.x - c.x, p.y - c.y));
+    const label = pol(r0 + 1.6, mid);
+    stageCells.push({ ...st, r0, r1, a0, a1, polygon: ring(r0, r1, a0, a1), center: { x: c.x, y: c.y }, foot, labelAt: { x: label.x, y: label.y } });
+  }
   // 子道的分隔线和道名（道名写在扇形外沿，区域名的里侧）
   const strandLines = [], strandLabels = [];
   for (const s of sectors) if (split.has(s.region)) {
@@ -355,13 +369,13 @@ export function discLayout(pack, events, { focus = null, K: fixedK = null } = {}
     const lp = pol(ry, mid);
     // 说明的候选位置：那一年的圈上（扇形中线和两侧）；扇形窄、写不下时，挪到盘的外沿（同一扇形的几条往外一层层排）
     const w = s.a1 - s.a0, out = RMAX + (split.has(h.region) ? 7 : 5.5);
-    const spots = [[ry, mid], [ry, mid - w / 4], [ry, mid + w / 4], ...[0, 1, 2, 3].flatMap(k => [[out + k * 2.4, mid], [out + k * 2.4, mid - 0.04], [out + k * 2.4, mid + 0.04]])].map(([r2, t]) => { const q = pol(r2, t); return { x: q.x, y: q.y }; });
+    const spots = [...(pack.stages && pack.stages.some(x => x.region === h.region) ? [] : [[ry, mid], [ry, mid - w / 4], [ry, mid + w / 4]]), ...[0, 1, 2, 3].flatMap(k => [0, -0.04, 0.04, -0.09, 0.09, -0.14, 0.14].map(f => [out + k * 2.4, mid + f]))].map(([r2, t]) => { const q = pol(r2, t); return { x: q.x, y: q.y }; });
     history.push({ ...h, lines, at: { x: lp.x, y: lp.y }, spots });
   }
   const keys = new Set(pack.keyYears || []);
   const rings = [];
   for (let c = 0; c < ncol; c++) { const year = y0 + c; if (year % 10 === 0 || keys.has(year)) rings.push({ year, key: keys.has(year), path: circle(rad[c]) }); }
-  return { cells, byEvent, stacks, clusters, lanes, sectors, rings, K, R0, RMAX, rad, bars, linkPath, themePath, history, focus, thetaOf: id => thOf.get(id), strandLines, strandLabels, maxRow: 0, periods, maxStack, ncol, y0, y1, portrait: false, bounds, center: [0, 0], cellAt, slot: null, yearMark, track: null, tilt: 90, mode: 'disc',
+  return { cells, byEvent, stacks, clusters, lanes, sectors, stageCells, rings, K, R0, RMAX, rad, bars, linkPath, themePath, history, focus, thetaOf: id => thOf.get(id), strandLines, strandLabels, maxRow: 0, periods, maxStack, ncol, y0, y1, portrait: false, bounds, center: [0, 0], cellAt, slot: null, yearMark, track: null, tilt: 90, mode: 'disc',
     roadPerp: (q => ({ x: q.x, y: q.y }))(pol(1, roadTh + Math.PI / 2)),   // 垂直于年份路、指向时期条一侧的单位向量（年份写在另一侧）
     // 某一年那一圈（高亮时画一道亮圈，同一年的事一眼连成一圈）
     yearRing: year => { if (year < y0 || year > y1) return null; const rr = rad[year - y0], out = []; for (let k = 0; k <= 96; k++) { const p = pol(rr, k / 96 * 2 * Math.PI); out.push([p.x, p.y]); } return out; } };

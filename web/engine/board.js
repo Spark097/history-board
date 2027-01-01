@@ -21,7 +21,7 @@ export const lighten = c => c.map(v => Math.round(v + (255 - v) * 0.38));
 export const darken = c => c.map(v => Math.round(v * 0.78));
 
 export function createBoard({ parent, pack, packBase, onSelect, onView }) {
-  const { Deck, OrbitView, PolygonLayer, IconLayer, PathLayer, LightingEffect, AmbientLight, DirectionalLight, LinearInterpolator } = window.deck;
+  const { Deck, OrbitView, PolygonLayer, IconLayer, PathLayer, BitmapLayer, ScatterplotLayer, LightingEffect, AmbientLight, DirectionalLight, LinearInterpolator } = window.deck;
 
   const colors = new Map(pack.regions.map(r => [r.id, darken(regionBase(r))]));
   const art = new Map(pack.kinds.map(k => [k.id, packBase + k.art]));
@@ -90,6 +90,51 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       .map(d => ({ path: [[d.x - d.nx * 0.9, d.y - d.ny * 0.9, 0.02], [d.x - d.nx * 1.7, d.y - d.ny * 1.7, 0.02]] }));
   }
 
+  // ---------- 国家 × 阶段底图 ----------
+  // 所有格子的图合成到一张画布上，当一张贴图铺在盘面上（每格一张图，只裁剪、不拉伸）。
+  // 图像主体（focus，图里的比例坐标）对准格子的中心；为了对准可以把图再放大一点（最多 1.25 倍，放得太大只剩局部），还是盖不满就往边上挪。
+  const imgCache = new Map();
+  const loadImg = url => { if (!imgCache.has(url)) imgCache.set(url, new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = url; })); return imgCache.get(url); };
+  const FOCUS = [0.32, 0.28, 0.68, 0.72];   // 没标主体时：图的中间那块
+  const base = { canvas: null, E: 0, subjects: [], seq: 0 };
+  const imageOf = st => (st.candidates || [])[st.image ?? 0] || null;
+  async function composeBase(L) {
+    const my = ++base.seq, cells = (L.stageCells || []).filter(imageOf);
+    if (!cells.length) { base.canvas = null; base.subjects = []; return; }
+    const imgs = await Promise.all(cells.map(c => loadImg(packBase + imageOf(c).src)));
+    if (my !== base.seq) return;
+    const E = L.RMAX + 2, N = innerWidth < 700 ? 1 << 11 : 1 << 12;   // 贴图边长：手机 2K，电脑 4K
+    const cv = document.createElement('canvas'); cv.width = cv.height = N;
+    const g = cv.getContext('2d'), k = N / (2 * E);
+    const toPx = (x, y) => [(x + E) * k, (E - y) * k], toW = (px, py) => [px / k - E, E - py / k];
+    const subjects = [];
+    cells.forEach((c, i) => {
+      const im = imgs[i]; if (!im) return;
+      const pts = c.polygon.map(([x, y]) => toPx(x, y)), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+      const bx0 = Math.min(...xs), bx1 = Math.max(...xs), by0 = Math.min(...ys), by1 = Math.max(...ys);
+      const f = imageOf(c).focus || FOCUS, iw = im.naturalWidth, ih = im.naturalHeight;
+      const [cx, cy] = toPx(c.center.x, c.center.y), fx = (f[0] + f[2]) / 2 * iw, fy = (f[1] + f[3]) / 2 * ih;
+      const cover = Math.max((bx1 - bx0) / iw, (by1 - by0) / ih);
+      const want = Math.max((cx - bx0) / fx, (bx1 - cx) / (iw - fx), (cy - by0) / fy, (by1 - cy) / (ih - fy));
+      const sc = Math.max(cover, Math.min(want, cover * 1.25));
+      const ox = Math.min(bx0, Math.max(bx1 - iw * sc, cx - fx * sc)), oy = Math.min(by0, Math.max(by1 - ih * sc, cy - fy * sc));
+      g.save(); g.beginPath(); pts.forEach((p, j) => (j ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.clip();
+      g.drawImage(im, ox, oy, iw * sc, ih * sc);
+      g.fillStyle = 'rgba(14,17,22,0.22)'; g.fillRect(bx0, by0, bx1 - bx0, by1 - by0);
+      g.restore();
+      const a = toW(ox + f[0] * iw * sc, oy + f[1] * ih * sc), b = toW(ox + f[2] * iw * sc, oy + f[3] * ih * sc);
+      subjects.push({ id: c.id, region: c.region, cell: c, rect: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])] });
+    });
+    Object.assign(base, { canvas: cv, E, subjects });
+    deckgl.setProps({ layers: layers() });
+    api.onBase && api.onBase();
+  }
+  // 点在不在多边形里（射线法）
+  const inPoly = (x, y, P) => { let o = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
+  // 世界坐标上的一点落在哪个格子的图像主体上（主体框和格子的交集）
+  const subjectAt = (x, y) => base.subjects.find(s => x >= s.rect[0] && x <= s.rect[2] && y >= s.rect[1] && y <= s.rect[3] && inPoly(x, y, s.cell.polygon)) || null;
+  const stageAt = (x, y) => (state.L && state.L.stageCells || []).find(c => inPoly(x, y, c.polygon)) || null;
+
   let data = { cells: [], icons: [], borders: [], decades: [], rings: [], periods: [], lanes: [] };
   // 棋子：远处的先画，近处的压在上面（不做深度遮挡，只靠先后）
   const iconsOf = L => {
@@ -115,6 +160,12 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
   const lineStep = () => Math.max(0, Math.min(5, Math.round((cellPx() - 2) / 3)));  // 0–5 档，格子太小时不描边
   const lineColor = () => [...INK, [0, 50, 90, 140, 200, 255][lineStep()]];
   const zoomedIn = () => cellPx() >= MODEL_MIN_PX;
+  // 有底图时：全景只画小圆点（浮在图上），放大过全景 1.5 倍以上才换成模型
+  const hasBase = () => !!(state.L && state.L.stageCells && state.L.stageCells.length);
+  const withImage = region => !!(state.L && state.L.stageCells && state.L.stageCells.some(c => c.region === region && imageOf(c)));
+  // 圆点半径（像素）：稀处 3.8，密处按和最近一颗的距离缩小，两颗圆点（连白边）不相碰
+  const dotR = d => Math.max(1.8, Math.min(3.8, (d.nn ?? 99) * Math.pow(2, state.view ? state.view.zoom : 0) / 2 - 1.4));
+  const modelsOn = () => !hasBase() || (state.view && state.view.zoom >= state.fitZoom + 0.58);
   // 棋子大小（像素）：按它和最近一颗棋子的距离定，密的地方缩小，两颗棋子的图在屏幕上不相叠；
   // 棋子图里实物约占宽 0.78、高 0.9，所以中心距 d 时边长取 d/1.2。稀的地方最大 PIECE_MAX
   const PIECE_MAX = 34, PIECE_MIN = 5;
@@ -141,11 +192,20 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     return [
       // 车道底色：一个区域一圈，淡淡的区域色；图例点了区域时只留那一圈
       new PolygonLayer({ id: 'lanes', data: data.lanes,
-        getPolygon: d => d.polygon, getFillColor: d => [...deep(colors.get(d.region)), state.sel && !(state.sel.region === d.region) ? DIM_LANE : 255], stroked: false, updateTriggers: { getFillColor: trig } }),   // 有高亮时扇形底色一律褪掉（图例点了国家时那一国除外），几种选法淡得一样
-      new PolygonLayer({ id: 'hex-dim', data: dimmed(data.cells, d => d), getPolygon: d => d.poly, extruded: false, pickable: true,
+        getPolygon: d => d.polygon, getFillColor: d => [...deep(colors.get(d.region)), withImage(d.region) ? 0 : state.sel && !(state.sel.region === d.region) ? DIM_LANE : 255], stroked: false, updateTriggers: { getFillColor: trig } }),
+      // 底图：国家 × 阶段，每格一张历史图像
+      base.canvas && new BitmapLayer({ id: 'base', image: base.canvas, bounds: [-base.E, -base.E, base.E, base.E], parameters: { depthTest: false } }),
+      // 选中时压暗：图例点了国家，别国压暗；别的选法全盘稍压暗，亮着的棋子才跳出来。也用来拾取（悬停看阶段名）
+      new PolygonLayer({ id: 'stages', data: (state.L && state.L.stageCells) || [], getPolygon: d => d.polygon, pickable: true, stroked: true,
+        getFillColor: d => [...BG, !state.sel ? 1 : state.sel.region ? (state.sel.region === d.region ? 1 : 185) : 120],
+        getLineColor: [...BG, 200], getLineWidth: 1, lineWidthUnits: 'pixels', updateTriggers: { getFillColor: trig }, parameters: { depthTest: false } }),
+      // 扇形边框：区域色（颜色只表示区域）
+      new PolygonLayer({ id: 'lane-edges', data: hasBase() ? data.lanes : [], getPolygon: d => d.polygon, filled: false, stroked: true,
+        getLineColor: d => [...colors.get(d.region).map(v => Math.min(255, v + 30)), state.sel && state.sel.region && state.sel.region !== d.region ? 90 : 230], getLineWidth: 2, lineWidthUnits: 'pixels', updateTriggers: { getLineColor: trig }, parameters: { depthTest: false } }),   // 有高亮时扇形底色一律褪掉（图例点了国家时那一国除外），几种选法淡得一样
+      new PolygonLayer({ id: 'hex-dim', data: hasBase() ? [] : dimmed(data.cells, d => d), getPolygon: d => d.poly, extruded: false, pickable: true,
         getFillColor: d => [...pale(colors.get(d.region)), DIM_CELL], stroked: false, updateTriggers: { getFillColor: trig } }),
       new PolygonLayer({
-        id: 'hex', data: shown(data.cells, d => d), getPolygon: d => d.poly, extruded: true, wireframe: true,
+        id: 'hex', data: hasBase() ? data.cells.filter(d => d.road) : shown(data.cells, d => d), getPolygon: d => d.poly, extruded: true, wireframe: true,
         getElevation: heightOf, getFillColor: colorOf, getLineColor: lineColor(), lineWidthMinPixels: 1, pickable: true,
         material: { ambient: 0.55, diffuse: 0.55, shininess: 6, specularColor: [40, 40, 40] },
         transitions: { getElevation: 250 }, updateTriggers: { getElevation: trig, getFillColor: trig },
@@ -178,23 +238,30 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
         : state.sel.group ? [...new Set(state.L.cells.filter(c => c.event && lit(c)).map(c => c.year))].map(y => state.L.yearRing(y)).filter(Boolean) : [],
         getPath: d => d.map(([x, y]) => [x, y, 0.05]), getColor: [255, 212, 121, 255], getWidth: 4, widthUnits: 'pixels', parameters: { depthTest: false } }),   // 金色细圈（红色留给旗子）
       new PathLayer({ id: 'decades', data: data.decades, visible: state.ticks, getPath: d => d.path, getColor: [...LINE, 160], getWidth: 1.5, widthUnits: 'pixels' }),
+      // 全景的小圆点：区域色，白边；亮着的大一点，褪掉的淡一点
+      new ScatterplotLayer({ id: 'dots', data: data.icons || [], visible: !modelsOn(), pickable: true, radiusUnits: 'pixels', stroked: true, lineWidthUnits: 'pixels',
+        getPosition: d => [d.cell.x, d.cell.y, 0.09], getRadius: d => dotR(d) + (state.sel && lit(d.cell) ? 1.2 : 0), getLineWidth: d => (state.sel && lit(d.cell) ? 1.6 : 1.2),
+        getFillColor: d => [...lighten(colors.get(d.cell.region)), !state.sel || lit(d.cell) ? 255 : 90], getLineColor: d => [255, 255, 255, !state.sel || lit(d.cell) ? 240 : 70],
+        updateTriggers: { getRadius: [trig, zoomKey()], getFillColor: trig, getLineColor: trig, getLineWidth: trig }, parameters: { depthTest: false } }),
       new IconLayer({
-        id: 'models-dim', data: dimmed(data.icons || [], d => d.cell), pickable: true, billboard: true, sizeUnits: 'pixels',
+        id: 'models-dim', data: dimmed(data.icons || [], d => d.cell), visible: modelsOn(), pickable: true, billboard: true, sizeUnits: 'pixels',
         parameters: { depthCompare: 'always' },
         getPosition: d => [d.cell.x, d.cell.y, H_ROAD], getIcon: d => ({ url: d.url, id: d.key, width: 256, height: 256, anchorY: 236 }),
         getSize: sizePx, getColor: [235, 230, 220, DIM_PIECE], updateTriggers: { getIcon: tinted.size, getSize: zoomKey() },   // 略压暗一点，红旗褪成灰粉，不抢眼
       }),
       new IconLayer({
-        id: 'models', data: shown(data.icons, d => d.cell), pickable: true, billboard: true, sizeUnits: 'pixels',
+        id: 'models', data: shown(data.icons, d => d.cell), visible: modelsOn(), pickable: true, billboard: true, sizeUnits: 'pixels',
         parameters: { depthCompare: 'always' },  // 贴图底部会伸进格子顶面，不做深度遮挡，免得被切掉一截
         getPosition: d => [d.cell.x, d.cell.y, heightOf(d.cell) + 0.02],
         getIcon: d => ({ url: d.url, id: d.key, width: 256, height: 256, anchorY: 236 }),
         getSize: sizePx, getColor: [255, 255, 255, 255],
         transitions: { getPosition: 250 }, updateTriggers: { getPosition: trig, getColor: trig, getIcon: tinted.size, getSize: zoomKey() },
       }),
-    ];
+    ].filter(Boolean);
   }
 
+  const regionName = new Map(pack.regions.map(r => [r.id, r.name]));
+  const stageText = c => { const im = imageOf(c); return `${regionName.get(c.region)} ${c.from}–${c.to} · ${c.name}` + (im ? `\n图：${im.title}` : ''); };
   const eventOf = o => o && (o.event || (o.cell && o.cell.event)) || null;
   const deckgl = new Deck({
     parent, views: view, effects: [lighting], controller: { dragMode: 'pan', dragPan: true, dragRotate: true, touchRotate: true, scrollZoom: true, touchZoom: true, inertia: true },   // 左键 / 单指拖动 = 平移；滚轮 / 捏合 = 缩放；Shift+拖动、右键拖动、双指转 = 旋转（俯仰角锁死，只转方向）
@@ -205,7 +272,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       setView(viewState); return state.view;
     },
     onResize: ({ width, height }) => { state.size = [width, height]; if (state.L) { refit(); if (!state.moved) api.reset(false); else setView(state.view); } },
-    getTooltip: ({ object }) => { const e = eventOf(object); return e ? { text: `${e.year} ${e.title}`, className: 'deck-tip' } : null; },
+    getTooltip: ({ object }) => { const e = eventOf(object); if (e) return { text: `${e.year} ${e.title}`, className: 'deck-tip' }; return object && object.polygon && object.from != null ? { text: stageText(object), className: 'deck-tip' } : null; },
     onClick: info => onSelect(eventOf(info.object)),
     layers: [],
   });
@@ -213,11 +280,11 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
   function setView(v, transition) {
     const minZoom = state.fitZoom - 0.5;
     const zoom = Math.max(minZoom, Math.min(MAX_ZOOM, v.zoom));
-    const wasStep = lineStep(), wasZoom = zoomKey();
+    const wasStep = lineStep(), wasZoom = zoomKey(), wasModels = modelsOn();
     state.view = { ...v, zoom, minZoom, maxZoom: MAX_ZOOM, rotationX: state.L && state.L.tilt >= 90 ? 90 : Math.max(10, Math.min(89, v.rotationX)) };   // 圆盘：正俯视，俯仰角锁死
     state.view.target = keepCenter(state.view);
     const vs = transition ? { ...state.view, transitionDuration: 600, transitionInterpolator: new LinearInterpolator(['target', 'zoom', 'rotationX', 'rotationOrbit']) } : state.view;
-    deckgl.setProps(wasStep !== lineStep() || wasZoom !== zoomKey() ? { viewState: vs, layers: layers() } : { viewState: vs });
+    deckgl.setProps(wasStep !== lineStep() || wasZoom !== zoomKey() || wasModels !== modelsOn() ? { viewState: vs, layers: layers() } : { viewState: vs });
     onView && onView();
   }
 
@@ -270,6 +337,7 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
       refit();
       if (first || turned || !state.moved) this.reset(false);
       deckgl.setProps({ layers: layers() });
+      composeBase(L);
     },
     select(sel) {
       state.sel = sel;
@@ -308,9 +376,18 @@ export function createBoard({ parent, pack, packBase, onSelect, onView }) {
     project(p) { let vp = null; try { vp = deckgl.getViewports()[0]; } catch { /* deck 还没画第一帧 */ } vp = vp || view.makeViewport({ width: state.size[0], height: state.size[1], viewState: state.view }); return vp.project(p); },
     // 屏幕上每颗棋子大致占的矩形（标签避开棋子用）
     pieceBoxes() {
+      if (!modelsOn()) return (data.icons || []).filter(d => !state.sel || lit(d.cell)).map(d => { const [x, y] = api.project([d.cell.x, d.cell.y, 0]), r = dotR(d) + (state.sel ? 1.2 : 0) + 0.7; return [x - r, y - r, x + r, y + r]; });
       return shown(data.icons || [], d => d.cell).map(d => { const s = sizePx(d), [x, y] = api.project([d.cell.x, d.cell.y, heightOf(d.cell)]); return [x - 0.39 * s, y - 0.9 * s, x + 0.39 * s, y]; });
     },
-    heightOf, lit, zoomedIn, cellPx, get view() { return state.view; }, get layout() { return state.L; }, get selection() { return state.sel; },
+    // 屏幕 → 世界（地面 z=0）
+    unproject(p) { let vp = null; try { vp = deckgl.getViewports()[0]; } catch { /* deck 还没画第一帧 */ } vp = vp || view.makeViewport({ width: state.size[0], height: state.size[1], viewState: state.view }); return vp.unproject(p, { targetZ: 0 }); },
+    // 屏幕上的矩形 [x0, y0, x1, y1] 有没有压到某张底图的主体（取 5×3 个点查）
+    onSubject(a) { if (!base.subjects.length) return false; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 2; j++) { const [x, y] = this.unproject([a[0] + (a[2] - a[0]) * i / 4, a[1] + (a[3] - a[1]) * j / 2]); if (subjectAt(x, y)) return true; } return false; },
+    // 屏幕上的矩形整个落在哪一格里（注脚要写在自己格子里）
+    inStage(a, c) { for (const [px, py] of [[a[0], a[1]], [a[2], a[1]], [a[0], a[3]], [a[2], a[3]]]) { const [x, y] = this.unproject([px, py]); if (!inPoly(x, y, c.polygon)) return false; } return true; },
+    stageAt(px, py) { const [x, y] = this.unproject([px, py]); return stageAt(x, y); },
+    stageText, get subjects() { return base.subjects; }, get baseReady() { return !hasBase() || !!base.canvas; },
+    modelsOn, heightOf, lit, zoomedIn, cellPx, get view() { return state.view; }, get layout() { return state.L; }, get selection() { return state.sel; },
   };
   return api;
 }
